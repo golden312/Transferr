@@ -1,0 +1,138 @@
+import socket,threading,queue,time,json,random
+class NetworkManager:
+    def __init__(self,transfer_port=5000,find_port=5001):
+        self.HEADER = 64
+        self.own_ip = socket.gethostbyname(socket.gethostname())
+        self.ip = socket.gethostbyname(socket.gethostname())
+        self.port = transfer_port
+        self.find_port = find_port
+        self.conn = socket.socket()
+        self.is_host = False
+        self.queue = queue.Queue()
+        self.transfer_queue = queue.Queue()
+        self.guess = False
+        self.listen_for_commands = True
+        self.searching = True
+        
+    #discovering connections
+    def discover(self):
+        #init socket
+        self.udp_sock = socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
+        self.udp_sock.setsockopt(socket.SOL_SOCKET,socket.SO_BROADCAST,1)
+        self.udp_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.own_ip = self.get_ip(socket.socket(socket.AF_INET,socket.SOCK_DGRAM))
+        self.udp_sock.bind(("",self.find_port))
+        #init vars
+        self.discovered = set()
+        self.requested = set()
+        #threads
+        threading.Thread(target=self.receive_discovery_info,daemon=True).start()
+        threading.Thread(target=self.send_discovery_info,daemon=True).start()
+    def get_ip(self,s):
+        try:
+            s.connect(("8.8.8.8",random.randint(100,10000)))    
+            ip = s.getsockname()[0]
+        except Exception:
+            ip = socket.gethostbyname(socket.gethostname())
+        finally:
+            s.close()
+        return ip
+
+    def receive_discovery_info(self):
+        self.discovering = True
+        while self.discovering:
+            data, addr = self.udp_sock.recvfrom(1024)
+            if addr[0] == self.own_ip:
+                continue
+            print(data,addr)
+            if data == b"discovery":
+                if addr not in self.discovered:
+                    self.queue.put({"command":"discovered_ip","ip":addr[0],"port":addr[1]})
+                self.discovered.add(addr)  # if after a couple seconds if not receive another one then remove
+            elif data == b"connection_request" and addr not in self.requested:
+                self.requested.add(addr)
+                self.queue.put({"command":"connection_request_received","addr":addr})
+            elif data == b"request_accepted":
+                self.connected_ip,self.connected_port = addr
+                self.connect()
+                self.searching=False
+                break
+    def send_discovery_info(self):
+            #periodically send udp info to every device connected to the network listening on same port 
+            while self.searching:
+                time.sleep(1)
+                self.udp_sock.sendto(b"discovery",("255.255.255.255",self.find_port))
+    def send_connection_request(self,addr):
+        for _ in range(10):
+            self.udp_sock.sendto(b"connection_request",addr)
+            #if still not accepted after 10 seconds add smth in queue to remove btn or wtv idfk
+    def accept_connection(self,addr):
+        self.searching = self.discovering = False
+        self.start_connection() #init connection before sending confirmation
+        self.connected_ip = addr[0]
+        self.udp_sock.sendto(b"request_accepted",addr)
+    def start_connection(self):
+        self.tcp_sock = socket.socket()
+        s = self.tcp_sock
+        s.bind((self.own_ip,self.port))
+        s.listen()
+        threading.Thread(target=self.wait_for_connection,daemon=True).start()
+    def wait_for_connection(self):
+        while True:
+            conn,addr = self.tcp_sock.accept()
+            print(addr[0],self.connected_ip)
+            print(addr[0] == self.connected_ip)
+            print(conn)
+            if addr[0] != self.connected_ip:
+                print("no")
+                continue
+            print('1')
+            self.conn = conn
+            print('2')
+            threading.Thread(target=self.listen,args=(conn,),daemon=True).start()
+            print('3')
+            self.queue.put({"command":"start_file_selection"})
+            print("put it in queue")
+            break
+    def connect(self):
+        #declare socket
+        s = socket.socket()
+        s.connect((self.connected_ip,self.port))
+        threading.Thread(target=self.listen,args=(s,),daemon=False).start()
+        self.conn = s
+        self.queue.put({"command":"start_file_selection"})
+        print("put it in que")
+    def listen(self,conn):
+        while True:
+            if self.listen_for_commands:
+                raw_data = self.recv_data(conn)
+                typ = raw_data["TYPE"]
+                if typ == "FILE_START":
+                    data= raw_data["DATA"]
+                    self.transfer_queue.put({"command":"FILE_START","INFO":data})
+                    self.listen_for_commands = False
+    def recv_all(self,conn,size):
+        data = b''
+        while len(data) < size:
+            chunk = conn.recv(size - len(data))
+            if not chunk:
+                return None
+            data += chunk
+        return data
+
+    def recv_data(self,conn):
+        # print("Receiving data")
+        header = self.recv_all(conn,self.HEADER)
+        if header is None:
+            return None
+        data_len = int(header.decode().strip())
+        data = self.recv_all(conn,data_len)
+        return json.loads(data.decode())
+
+    def send_with_type(self,conn,msg):
+        data = json.dumps(msg).encode() 
+        header = str(len(data)).ljust(self.HEADER).encode()
+        conn.sendall(header)
+        conn.sendall(data)
+    def send_raw_data(self,data):
+        self.conn.sendall(data)
