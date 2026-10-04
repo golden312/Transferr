@@ -1,5 +1,5 @@
-from ui4 import App
-from networking2 import NetworkManager
+from ui import App
+from networking import NetworkManager
 from file_transfer import FileTransfer
 
 network = NetworkManager()

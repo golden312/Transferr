@@ -7,8 +7,6 @@ class FileTransfer:
         self.save_folder = "C:\Saved" #change with ui
         threading.Thread(target=self.process_queue,daemon=False).start()
         
-    # def send_chosen_file(self,file):
-    #     #send file chosen in button (change for when u want to send a file)
     def process_queue(self):
         while True:
             event = self.queue.get()
@@ -18,11 +16,11 @@ class FileTransfer:
                 size = info["size"]
                 file_name = info["file_name"]
                 self.receive_data(file_name,size)
-    
+
     def send_chosen(self,paths):
         try:
             for path in paths:
-                os.open(path)
+                os.startfile(path)
                 # if os.path.isdir(path):
                 #     self.send_selected(path,os.path.dirname(path))
                 # else:
