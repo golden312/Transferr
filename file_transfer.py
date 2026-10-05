@@ -8,11 +8,15 @@ class FileTransfer:
         threading.Thread(target=self.process_queue,daemon=False).start()
         
     def process_queue(self):
+        """
+        Processes queues put in from the App class. What gets put in a queue is:
+        {"command":x (capital), "info":y} where "info" isn't always needed
+        """
         while True:
             event = self.queue.get()
             command = event["command"]
-            if command == "FILE_START":
-                info = event["INFO"]
+            if command == "FILE_START": 
+                info = event["info"]
                 size = info["size"]
                 file_name = info["file_name"]
                 self.receive_data(file_name,size)

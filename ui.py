@@ -41,14 +41,20 @@ class App(ctk.CTk):
         self.discoverd_addr_btns_with_addr = []
         #queues
         self.ft = ft
-        self.setup_discovery_ui()
+        # self.setup_discovery_ui()
         self.network = network
-        self.setup()
         # self.network.discover()
+        self.setup()
         self.check_queue()
     def start(self):
+        """
+        Enables mainloop
+        """
         self.mainloop()
     def setup_discovery_ui(self):
+        """
+        
+        """
         self.discovery_frame = ctk.CTkFrame(self,width =1900,height=800)
         self.discovery_frame_grid = ctk.CTkFrame(self.discovery_frame,width =1900,height=800)
         header = ctk.CTkLabel(self.discovery_frame,width=1000,text="Searching for connections: ",font=("Arial",48))
@@ -57,6 +63,13 @@ class App(ctk.CTk):
         self.discovery_frame.pack()
         self.discovery_frame_grid.pack()
     def add_user_to_connected_frame(self,addr):
+        """
+        Adds a user to the discovery frame with the given address.
+        Adds the button and address to a list to track them.
+
+        Args:
+            addr (str): address given.
+        """
         #width and height should be relative
         l = ctk.CTkButton(self.discovery_frame_grid,text=addr[0],width=200,height=100)
         l.configure(command = lambda addr2 = addr, label = l: self.connect_with_addr(addr2,label))
@@ -66,11 +79,15 @@ class App(ctk.CTk):
         l.configure(text=f"Requesting to connect to {addr}...",command=None)
         self.network.send_connection_request(addr)
     def on_scroll_up(self, event):
+        """
+        When scrolling up, get the widget with the current mouse coordinates 
+        to see if you're scrolling on a widget. if u are, change the scroll bar value and refresh display
+        """
         widget = self.winfo_containing(
             event.x_root,
             event.y_root
         )
-        # print(widget)
+        
         while widget:
             if widget == self.files_frame:
                 if self.files_bar_value < self.files_row_length:
@@ -79,6 +96,10 @@ class App(ctk.CTk):
                 return
             widget = widget.master
     def on_scroll_down(self,event):
+        """
+        When scrolling down, get the widget with the current mouse coordinates 
+        to see if you're scrolling on a widget. if u are, change the scroll bar value and refresh display
+        """
         widget = self.winfo_containing(
             event.x_root,
             event.y_root
@@ -92,6 +113,9 @@ class App(ctk.CTk):
                 return
             widget = widget.master
     def check_queue(self):
+        """
+        Check networking queue to change any ui functions 
+        """
         # queue for commands to manage ui through separate threads
         try:
             item = self.network.queue.get_nowait()
@@ -115,6 +139,10 @@ class App(ctk.CTk):
         self.after(10,self.check_queue)
         
     def setup(self):
+        """
+        Refreshes labels, and sets up the area to allow for widgets of files to be added.
+        Includes adding the modification buttons, and initializing the grid button widgets 
+        """
         #remove past labels and place needed ui and show files
         for l in self.labels:
             l.destroy()
@@ -149,10 +177,18 @@ class App(ctk.CTk):
             label.grid(row=row, column=column)
             label.grid_propagate(False)
             self.showing.append(label)
-            self.display()
-    def visualization(self):    
-        self.display()
-    def display(self, max_name_length=30, max_columns=4, max_rows=10):
+            self.refresh_display_buttons()
+    def visualization(self):
+        self.refresh_display_buttons()
+    def refresh_display_buttons(self, max_name_length=30, max_columns=4, max_rows=10):
+        """
+        Refreshes the buttons inside of the display frame, removes any unnecessary buttons. 
+
+        Args:
+            max_name_length (int): if needed, shorten the name's length to this amount
+            max_columns (int): max columns for the buttons
+            max_rows (int): max rows for the buttons
+        """
         self.max_columns = max_columns
         self.max_rows = max_rows
         paths = sorted(self.selected_paths)
@@ -168,36 +204,51 @@ class App(ctk.CTk):
             else:
                 label.grid_remove()
     def select_files(self,paths):
+        """
+        Adds paths to the selected_paths list not including duplicates. Keeps full path. Refreshes buttonlist afterwards.
+
+        Args:
+            paths (List(str)): list of paths to be added
+        """
         for path in paths:
             if path in self.selected_paths:
                 continue
             self.selected_paths.append(path.name)
-        self.display()
+        self.refresh_display_buttons()
     def select_folder(self,path): #add a exception for permission error
+        """
+        Adds folder path to the selected_paths list not including duplicates. Keeps full path. Refreshes buttonlist afterwards.
+
+        Args:
+            path (str): folder path
+        """
         if not path or path in self.selected_paths:
             return
         self.selected_paths.append(path)
-        self.display()
-    def selected_files_update(self):
-        self.display()
+        self.refresh_display_buttons()
     def delete_selected(self):
         self.selected_paths = []
         self.visualization()
     def delete_path(self,path=None):
         self.selected_paths.remove(path)
-        self.selected_files_update()
+        self.refresh_display_buttons()
     def open_file(self,path):
+
         if os.path.isdir(path):
             self.path=path
-            # self.display_files_and_folders_in_folder()
         elif os.path.isfile(path):
             os.startfile(path)
         else:
             print("file is corrupted")
     def choose_save_folder(self):
-        self.save_folder = filedialog.askdirectory()
-        self.ft.save_folder = self.save_folder
-        self.select_saved_folder_button.configure(text = f"Save folder is: {self.save_folder}")
+        """
+        chooses where the files get saved
+        """
+        new_folder = filedialog.askdirectory()
+        if new_folder:
+            self.save_folder = new_folder
+            self.ft.save_folder = self.save_folder
+            self.select_saved_folder_button.configure(text = f"Save folder is: {self.save_folder}")
     #misc functions
     def shorten_name(self,name,max_name_length):
         extension = os.path.splitext(name)[1]

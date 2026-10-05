@@ -17,7 +17,7 @@ class NetworkManager:
     #discovering connections
     def discover(self):
         '''
-        Initiates a socket that sends and listens for udp requests 
+        Initiates a socket that sends and listens for udp requests. 
         '''
         #init socket
         self.udp_sock = socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
@@ -32,6 +32,11 @@ class NetworkManager:
         threading.Thread(target=self.receive_discovery_info,daemon=True).start()
         threading.Thread(target=self.send_discovery_info,daemon=True).start()
     def get_ip(self,s):
+        '''
+        Returns local ip
+        Args:
+            s (socket): redundant udp socket 
+        '''
         try:
             s.connect(("8.8.8.8",random.randint(100,10000)))    
             ip = s.getsockname()[0]
@@ -42,12 +47,14 @@ class NetworkManager:
         return ip
 
     def receive_discovery_info(self):
+        """
+        Handles the interaction between different ips sending discovery and connection requests
+        """
         self.discovering = True
         while self.discovering:
             data, addr = self.udp_sock.recvfrom(1024)
             if addr[0] == self.own_ip:
                 continue
-            print(data,addr)
             if data == b"discovery":
                 if addr not in self.discovered:
                     self.queue.put({"command":"discovered_ip","ip":addr[0],"port":addr[1]})
@@ -61,7 +68,7 @@ class NetworkManager:
                 self.searching=False
                 break
     def send_discovery_info(self):
-            #periodically send udp info to every device connected to the network listening on same port 
+            """Periodically send udp info to every device connected to the network listening on same port """
             while self.searching:
                 time.sleep(1)
                 self.udp_sock.sendto(b"discovery",("255.255.255.255",self.find_port))
@@ -70,50 +77,60 @@ class NetworkManager:
             self.udp_sock.sendto(b"connection_request",addr)
             #if still not accepted after 10 seconds add smth in queue to remove btn or wtv idfk
     def accept_connection(self,addr):
+        """
+        After confirming connection between the two devices, start this devices connection and then send request to other guy
+        Args:
+            addr (str): address of the device that sent the information
+        """
         self.searching = self.discovering = False
         self.start_connection() #init connection before sending confirmation
         self.connected_ip = addr[0]
-        self.udp_sock.sendto(b"request_accepted",addr)
+        for _ in range(50):
+            self.udp_sock.sendto(b"request_accepted",addr) # send multiple times so basically impossible for there to be lost packets
     def start_connection(self):
+        """
+        This function is for the person who accepted the request. Initiate tcp socket and wait for connection.
+        """
         self.tcp_sock = socket.socket()
         s = self.tcp_sock
         s.bind((self.own_ip,self.port))
         s.listen()
         threading.Thread(target=self.wait_for_connection,daemon=True).start()
     def wait_for_connection(self):
+        """
+        Wait for the other device to connect, rejecting other connections
+        """
         while True:
             conn,addr = self.tcp_sock.accept()
-            print(addr[0],self.connected_ip)
-            print(addr[0] == self.connected_ip)
-            print(conn)
             if addr[0] != self.connected_ip:
-                print("no")
                 continue
-            print('1')
             self.conn = conn
-            print('2')
             threading.Thread(target=self.listen,args=(conn,),daemon=True).start()
-            print('3')
             self.queue.put({"command":"start_file_selection"})
-            print("put it in queue")
             break
     def connect(self):
+        """
+        This function is for the person who requested connection. Connect to the connection using tcp socket
+        """
         #declare socket
         s = socket.socket()
         s.connect((self.connected_ip,self.port))
         threading.Thread(target=self.listen,args=(s,),daemon=False).start()
         self.conn = s
         self.queue.put({"command":"start_file_selection"})
-        print("put it in que")
     def listen(self,conn):
+        """
+        Listens for commands from the other device
+        """
         while True:
             if self.listen_for_commands:
                 raw_data = self.recv_data(conn)
                 typ = raw_data["TYPE"]
                 if typ == "FILE_START":
                     data= raw_data["DATA"]
-                    self.transfer_queue.put({"command":"FILE_START","INFO":data})
+                    self.transfer_queue.put({"command":"FILE_START","info":data})
                     self.listen_for_commands = False
+        
     def recv_all(self,conn,size):
         data = b''
         while len(data) < size:
