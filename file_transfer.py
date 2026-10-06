@@ -22,16 +22,25 @@ class FileTransfer:
                 self.receive_data(file_name,size)
 
     def send_chosen(self,paths):
+        """
+        Make every path inside (paths) get sent one by one to send_selected
+        Args:
+            paths (List<str>): list of strings that include full paths  
+        """
         try:
             for path in paths:
-                os.startfile(path)
                 # if os.path.isdir(path):
-                #     self.send_selected(path,os.path.dirname(path))
-                # else:
-                #     self.send_selected(path,os.path.basename(path))
+                self.send_selected(path,os.path.dirname(path)) # get dirname as root to perserve folder structure and not add absolute paths to receiver
         except PermissionError:
-            print("ok")
+            print("Permission error; can't send this file.")
     def send_selected(self,path,root):
+        """
+        Send file if path is file else recursively go through every file, while keeping parent dir
+
+        Args:
+            path (str): path wanting to send/folder wanting to look through
+            root (str): path of dirname of current path
+        """
         # recursion
         if os.path.isdir(path):
             try:
@@ -44,6 +53,12 @@ class FileTransfer:
             relative_path = os.path.relpath(path,root)
             self.send_file(path,relative_path)
     def send_file(self,file_name,relative_path):
+        """
+        Sends a message that its sending a file before sending raw data to the receiver
+        Args:
+            file_name (str): absolute path of the file
+            relative_path (str): the file name relative to the folders it was in when selecting it in the explorer
+        """
         size = self.get_file_data(file_name)[1]
         metadata = {"file_name":relative_path,"size":size}
         print("info:",metadata)
@@ -57,11 +72,22 @@ class FileTransfer:
                 self.network.send_raw_data(chunk)
                 # print("Chunk sent:",chunk)
                 x += len(chunk)
-        print('done')
+        print('Done sending file.')
     def get_file_data(self,file_name):
+            """
+            Get file data for the path. Right now it's pretty redundant but maybe to be improved later
+            Args:
+                file_name (str): absolute path of the file
+            """
             size = os.path.getsize(file_name)
             return file_name,size
     def receive_data(self,file_name,size):
+        """
+        Receive data until the whole file is sent.
+        Args:
+            file_name (str): relative path for the file
+            size (int): size of the file in bytes
+        """
         received = 0
         file_path = os.path.join(self.save_folder,file_name)
         os.makedirs(os.path.dirname(file_path), exist_ok=True)
@@ -76,7 +102,7 @@ class FileTransfer:
                     f.write(chunk)
                     received += len(chunk)
         except PermissionError:
-            print("can't open")
+            print("Permission error; can't open file. (????)")
             while received < size:
                 chunk = self.network.recv_all(self.network.conn,min(1024*1024, size-received))
                 if not chunk:

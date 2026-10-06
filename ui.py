@@ -153,7 +153,7 @@ class App(ctk.CTk):
         #set up selected frame things (maybe change all setup things to here)
         self.selected_showing = []
         self.delete_selected_btn = ctk.CTkButton(self,command=self.delete_selected,text='Delete selected')
-        self.send_selected_btn = ctk.CTkButton(self,command=lambda paths = self.selected_paths: self.ft.send_chosen(paths),text='Send selected')
+        self.send_selected_btn = ctk.CTkButton(self,command=lambda: self.ft.send_chosen(self.selected_paths),text='Send selected') # so far the only thing that interacts with ft.py
         self.delete_selected_btn.pack()
         self.send_selected_btn.pack()
         self.select_saved_folder_button.pack()
@@ -208,7 +208,7 @@ class App(ctk.CTk):
         Adds paths to the selected_paths list not including duplicates. Keeps full path. Refreshes buttonlist afterwards.
 
         Args:
-            paths (List(str)): list of paths to be added
+            paths (List<str>): list of paths to be added
         """
         for path in paths:
             if path in self.selected_paths:
