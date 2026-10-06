@@ -41,10 +41,10 @@ class App(ctk.CTk):
         self.discoverd_addr_btns_with_addr = []
         #queues
         self.ft = ft
-        # self.setup_discovery_ui()
+        self.setup_discovery_ui()
         self.network = network
-        # self.network.discover()
-        self.setup()
+        self.network.discover()
+        # self.setup()
         self.check_queue()
     def start(self):
         """
