@@ -15,11 +15,37 @@ class FileTransfer:
         while True:
             event = self.queue.get()
             command = event["command"]
-            if command == "FILE_START": 
+            if command == "file_start": 
                 info = event["info"]
                 size = info["size"]
                 file_name = info["file_name"]
                 self.receive_data(file_name,size)
+
+    def get_total_size(self,paths):
+        total = 0
+        for path in paths:
+            if os.path.isdir(path):
+                for dirpath, dirs, files in os.walk(path):
+                    for file in files:
+                        file_path = os.path.join(dirpath,file)
+                        total+=os.path.getsize(file_path)
+                        continue
+            total += os.path.getsize(path)
+        if total >= 1000000000:
+            return f"{total/ 1000000000}GB"
+        elif total >= 1000000:
+            return f"{total / 1000000}MB"
+        elif total >= 1000:
+            return f"{total/1000}KB"
+        else:
+            return f"{total}B"
+            
+    #so basically you get the paths n shit and then after that display a list of the file names and the sizes 
+
+    def file_send_request(self,paths): #TODO Add the name for each file in the paths list
+        size = self.get_total_size(paths)
+        self.network.send_with_type(self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size}})
+        #add files to queue and process if accepted or destroy if not accepted i think
 
     def send_chosen(self,paths):
         """
@@ -27,6 +53,7 @@ class FileTransfer:
         Args:
             paths (List<str>): list of strings that include full paths  
         """
+
         try:
             for path in paths:
                 # if os.path.isdir(path):
@@ -62,7 +89,7 @@ class FileTransfer:
         size = self.get_file_data(file_name)[1]
         metadata = {"file_name":relative_path,"size":size}
         print("info:",metadata)
-        self.network.send_with_type(self.network.conn,{"TYPE":"FILE_START","DATA":metadata})
+        self.network.send_with_type(self.network.conn,{"TYPE":"file_start","DATA":metadata})
         with open(file_name,"rb") as s:
             x = 0
             while x < size:
@@ -89,7 +116,7 @@ class FileTransfer:
             size (int): size of the file in bytes
         """
         received = 0
-        file_path = os.path.join(self.save_folder,file_name)
+        file_path = os.path.join(self.save_folder,file_name) #figure out why it doesn't make a folder in MacOS
         os.makedirs(os.path.dirname(file_path), exist_ok=True)
         print("path:",file_path)
         try:

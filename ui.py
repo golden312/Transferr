@@ -41,15 +41,18 @@ class App(ctk.CTk):
         self.discoverd_addr_btns_with_addr = []
         #queues
         self.ft = ft
-        self.setup_discovery_ui()
         self.network = network
-        self.network.discover()
-        # self.setup()
+
         self.check_queue()
-    def start(self):
+    def start(self,debug=False):
         """
         Enables mainloop
         """
+        if debug:
+                self.setup()
+        else:
+            self.setup_discovery_ui()
+            self.network.discover()
         self.mainloop()
     def setup_discovery_ui(self):
         """
@@ -62,6 +65,7 @@ class App(ctk.CTk):
         header.pack()
         self.discovery_frame.pack()
         self.discovery_frame_grid.pack()
+    #FIXME
     def add_user_to_connected_frame(self,addr):
         """
         Adds a user to the discovery frame with the given address.
@@ -146,7 +150,7 @@ class App(ctk.CTk):
         #remove past labels and place needed ui and show files
         for l in self.labels:
             l.destroy()
-        self.discovery_frame.pack_forget()
+        # self.discovery_frame.pack_forget()
         self.frame.pack()
         self.files_frame.place(relx=0.5,rely=0.6,anchor="center")
         self.files_frame.grid_propagate(False)

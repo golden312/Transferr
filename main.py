@@ -5,4 +5,10 @@ from file_transfer import FileTransfer
 network = NetworkManager()
 file_transfer = FileTransfer(network)
 app = App(network,file_transfer)
-app.start()
+app.start(debug=True)
+
+# TODO: Change file transfer; add a template to each transfer (sender maybe chooses the name?) (receiver gets to see the size of the transfer as well as click folders to list all of them in a frame [hopefully it's not too laggy])
+# TODO: Add progress bar for both sender and receiver
+# TODO: Make it so that if someone connects they send a "cancel discovery" so that it doesnt show that they can still be discovered
+# TODO:
+# TODO:

@@ -126,11 +126,14 @@ class NetworkManager:
             if self.listen_for_commands:
                 raw_data = self.recv_data(conn)
                 typ = raw_data["TYPE"]
-                if typ == "FILE_START":
+                if typ == "file_start":
                     data= raw_data["DATA"]
-                    self.transfer_queue.put({"command":"FILE_START","info":data})
-                    self.listen_for_commands = False
-        
+                    self.transfer_queue.put({"command":"file_start","info":data})
+                    self.listen_for_commands = False      
+                elif typ == "file_send_request":
+                    data = raw_data["DATA"]
+                    print(data["size"])
+                    
     def recv_all(self,conn,size):
         data = b''
         while len(data) < size:
@@ -139,7 +142,6 @@ class NetworkManager:
                 return None
             data += chunk
         return data
-
     def recv_data(self,conn):
         # print("Receiving data")
         header = self.recv_all(conn,self.HEADER)
