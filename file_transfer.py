@@ -22,29 +22,46 @@ class FileTransfer:
                 self.receive_data(file_name,size)
 
     def get_total_size(self,paths):
+        file_sizes = {}
         total = 0
         for path in paths:
             if os.path.isdir(path):
                 for dirpath, dirs, files in os.walk(path):
                     for file in files:
+                        print(file,dirpath,path)
                         file_path = os.path.join(dirpath,file)
-                        total+=os.path.getsize(file_path)
+                        rel_path = os.path.relpath(file_path,os.path.dirname(path))
+                        size=os.path.getsize(file_path)
+                        if size >= 1000000000:
+                            size_str = f"{size/ 1000000000}GB"
+                        elif size >= 1000000:
+                            size_str = f"{size / 1000000}MB"
+                        elif size >= 1000:
+                            size_str = f"{size/1000}KB"
+                        else:
+                            size_str =f"{size}B"
+                        file_sizes[rel_path] = size_str
+                        total+=size
                         continue
             total += os.path.getsize(path)
         if total >= 1000000000:
-            return f"{total/ 1000000000}GB"
+            total_str = f"{total/ 1000000000}GB"
         elif total >= 1000000:
-            return f"{total / 1000000}MB"
+            total_str = f"{total / 1000000}MB"
         elif total >= 1000:
-            return f"{total/1000}KB"
+            total_str = f"{total/1000}KB"
         else:
-            return f"{total}B"
+            total_str =f"{total}B"
+        return (total_str,file_sizes)
             
     #so basically you get the paths n shit and then after that display a list of the file names and the sizes 
 
     def file_send_request(self,paths): #TODO Add the name for each file in the paths list
-        size = self.get_total_size(paths)
-        self.network.send_with_type(self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size}})
+        size,files = self.get_total_size(paths)
+        print(f"Total size: {size}")
+        print()
+        print(*[f"{key} : {value}" for key,value in files.items()],sep="\n")
+        # self.network.send_with_type(self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size}})
         #add files to queue and process if accepted or destroy if not accepted i think
 
     def send_chosen(self,paths):

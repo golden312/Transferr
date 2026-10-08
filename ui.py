@@ -157,7 +157,7 @@ class App(ctk.CTk):
         #set up selected frame things (maybe change all setup things to here)
         self.selected_showing = []
         self.delete_selected_btn = ctk.CTkButton(self,command=self.delete_selected,text='Delete selected')
-        self.send_selected_btn = ctk.CTkButton(self,command=lambda: self.ft.send_chosen(self.selected_paths),text='Send selected') # so far the only thing that interacts with ft.py
+        self.send_selected_btn = ctk.CTkButton(self,command=lambda: self.ft.file_send_request(self.selected_paths),text='Send selected') # so far the only thing that interacts with ft.py
         self.delete_selected_btn.pack()
         self.send_selected_btn.pack()
         self.select_saved_folder_button.pack()
