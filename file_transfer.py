@@ -1,9 +1,10 @@
-import os,threading
+import os,threading,queue
 
 class FileTransfer:
     def __init__(self,network):
         self.network = network
         self.queue = network.transfer_queue
+        self.send_queue = queue.Queue()
         self.save_folder = "C:\Saved" #change with ui
         threading.Thread(target=self.process_queue,daemon=False).start()
         
@@ -61,7 +62,9 @@ class FileTransfer:
         print(f"Total size: {size}")
         print()
         print(*[f"{key} : {value}" for key,value in files.items()],sep="\n")
+        self.send_queue.put(paths)
         self.network.send_with_type(self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size,'files':files}})
+
         #add files to queue and process if accepted or destroy if not accepted i think
         
     def send_chosen(self,paths):
