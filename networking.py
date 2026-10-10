@@ -13,7 +13,7 @@ class NetworkManager:
         self.guess = False
         self.listen_for_commands = True
         self.searching = True
-    def setup_ft_up(self,ft,app):
+    def setup_ft_app(self,ft,app):
         self.ft = ft
         self.app = app
     #discovering connections
@@ -138,13 +138,15 @@ class NetworkManager:
                 elif typ == "send_request_decision":
                     decision = raw_data["DATA"]
                     if decision:
-                        self.ft.send_chosen(self.ft.queue.get_nowait())
+                        self.ft.send_chosen(self.ft.send_queue.get_nowait())
                     else:
-                        self.ft.queue.get_nowait()
+                        self.ft.send_queue.get_nowait()
     #ui funcs:
     def send_request_decision(self,decision):
         if decision:
-            self.send_with_type({"TYPE":"send_request_decision","DATA":False})                
+            self.send_with_type(self.conn,{"TYPE":"send_request_decision","DATA":True})
+        else:
+            self.send_with_type(self.conn,{"TYPE":"send_request_decision","DATA":False})
     def recv_all(self,conn,size):
         data = b''
         while len(data) < size:

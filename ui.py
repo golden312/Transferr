@@ -238,15 +238,22 @@ class App(ctk.CTk):
         self.refresh_display_buttons()
     
     def file_send_request_ui(self,size,file_sizes):
-        ctk.CTkLabel(text=f"Want to receive this file?").pack()
-        ctk.CTkLabel(text=f"Total file size: {size}").pack()
-        ctk.CTkLabel(text="List of files included: ").pack()
-        [ctk.CTkLabel(text=f"{key} : {value}").pack() for key,value in file_sizes.items()]
-        ctk.CTkButton(text="Click to accept.",command=lambda: self.network.send_request_decision(True)).pack()
-        ctk.CTkButton(text="Click to deny.",command=lambda: self.network.send_request_decision(False)).pack()
+        self.request_frame.pack()
+        f = self.request_frame
+        ctk.CTkLabel(f,text=f"Want to receive this file?").pack()
+        ctk.CTkLabel(f,text=f"Total file size: {size}").pack()
+        ctk.CTkLabel(f,text="List of files included: ").pack()
+        [ctk.CTkLabel(f,text=f"{key} : {value}").pack() for key,value in file_sizes.items()]
+        ctk.CTkButton(f,text="Click to accept.",command=lambda: self.send_request_decision(True)).pack()
+        ctk.CTkButton(f,text="Click to deny.",command=lambda: self.send_request_decision(False)).pack()
         
 
-    
+    def send_request_decision(self,decision):
+        if decision:
+            self.network.send_request_decision(True)
+
+        else:
+            self.network.send_request_decision(False)
     def delete_selected(self):
         self.selected_paths = []
         self.visualization()
