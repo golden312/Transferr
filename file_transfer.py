@@ -61,9 +61,9 @@ class FileTransfer:
         print(f"Total size: {size}")
         print()
         print(*[f"{key} : {value}" for key,value in files.items()],sep="\n")
-        # self.network.send_with_type(self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size}})
+        self.network.send_with_type(self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size,'files':files}})
         #add files to queue and process if accepted or destroy if not accepted i think
-
+        
     def send_chosen(self,paths):
         """
         Make every path inside (paths) get sent one by one to send_selected

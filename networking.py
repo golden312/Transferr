@@ -13,7 +13,9 @@ class NetworkManager:
         self.guess = False
         self.listen_for_commands = True
         self.searching = True
-        
+    def setup_ft_up(self,ft,app):
+        self.ft = ft
+        self.app = app
     #discovering connections
     def discover(self):
         '''
@@ -53,7 +55,7 @@ class NetworkManager:
         self.discovering = True
         while self.discovering:
             data, addr = self.udp_sock.recvfrom(1024)
-            if addr[0] == self.own_ip:
+            if addr[0] in (self.own_ip,'127.0.0.1'):
                 continue
             if data == b"discovery":
                 if addr not in self.discovered:
@@ -132,8 +134,17 @@ class NetworkManager:
                     self.listen_for_commands = False      
                 elif typ == "file_send_request":
                     data = raw_data["DATA"]
-                    print(data["size"])
-                    
+                    self.queue.put({'command':'received_file_send_request','data':data})
+                elif typ == "send_request_decision":
+                    decision = raw_data["DATA"]
+                    if decision:
+                        self.ft.send_chosen(self.ft.queue.get_nowait())
+                    else:
+                        self.ft.queue.get_nowait()
+    #ui funcs:
+    def send_request_decision(self,decision):
+        if decision:
+            self.send_with_type({"TYPE":"send_request_decision","DATA":False})                
     def recv_all(self,conn,size):
         data = b''
         while len(data) < size:

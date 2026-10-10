@@ -5,6 +5,7 @@ from file_transfer import FileTransfer
 network = NetworkManager()
 file_transfer = FileTransfer(network)
 app = App(network,file_transfer)
+network.setup_ft_app(file_transfer,app)
 app.start(debug=True)
 
 # TODO: Change file transfer; add a template to each transfer (sender maybe chooses the name?) (receiver gets to see the size of the transfer as well as click folders to list all of them in a frame [hopefully it's not too laggy])

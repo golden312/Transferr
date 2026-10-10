@@ -135,8 +135,12 @@ class App(ctk.CTk):
                         l = itm[0]
                         l.configure(text=f"{addr[0]} would like to pair. Click to pair.",command=lambda addr2 = addr: self.network.accept_connection(addr2))
             elif command == "start_file_selection":
-                print("starting file selection ig")
                 self.setup()
+            elif command == "received_file_send_request":
+                data = item['data']
+                size = data['size']
+                file_sizes = data['files']
+                self.file_send_request_ui(size,file_sizes)
                 
         except queue.Empty:
             pass
@@ -150,7 +154,7 @@ class App(ctk.CTk):
         #remove past labels and place needed ui and show files
         for l in self.labels:
             l.destroy()
-        # self.discovery_frame.pack_forget()
+        self.discovery_frame.pack_forget()
         self.frame.pack()
         self.files_frame.place(relx=0.5,rely=0.6,anchor="center")
         self.files_frame.grid_propagate(False)
@@ -162,6 +166,8 @@ class App(ctk.CTk):
         self.send_selected_btn.pack()
         self.select_saved_folder_button.pack()
         self.showing = []
+        #set up file request pop up
+        self.request_frame = ctk.CTkScrollableFrame(self)
         #new gui
         self.select_files_btn = ctk.CTkButton(self,command = lambda: self.select_files(tk.filedialog.askopenfiles(title="Select files to send: ")),text="Select files: ")
         self.select_files_btn.pack()
@@ -230,6 +236,17 @@ class App(ctk.CTk):
             return
         self.selected_paths.append(path)
         self.refresh_display_buttons()
+    
+    def file_send_request_ui(self,size,file_sizes):
+        ctk.CTkLabel(text=f"Want to receive this file?").pack()
+        ctk.CTkLabel(text=f"Total file size: {size}").pack()
+        ctk.CTkLabel(text="List of files included: ").pack()
+        [ctk.CTkLabel(text=f"{key} : {value}").pack() for key,value in file_sizes.items()]
+        ctk.CTkButton(text="Click to accept.",command=lambda: self.network.send_request_decision(True)).pack()
+        ctk.CTkButton(text="Click to deny.",command=lambda: self.network.send_request_decision(False)).pack()
+        
+
+    
     def delete_selected(self):
         self.selected_paths = []
         self.visualization()
