@@ -8,17 +8,17 @@ class App(ctk.CTk):
     def __init__(self,network,ft):
         super().__init__()
         #gui main
-        self.title  = "Transferr"
+        self.title("Transfer Window")
         self.geometry("1000x1000")
         self.resizable(False,False)
         #first
         self.save_folder = os.path.join(os.path.abspath(os.sep),"Saved")
         #gui setup
-        self.picture_image = ctk.CTkImage(light_image=Image.open("Images/image_symbol.png"),dark_image=Image.open("Images/image_symbol.png"),size=(40,40))
-        self.video_image = ctk.CTkImage(light_image=Image.open("Images/video_symbol.png"),dark_image=Image.open("Images/video_symbol.png"),size=(40,40))
-        self.script_image = ctk.CTkImage(light_image=Image.open("Images/script_symbol.png"),dark_image=Image.open("Images/script_symbol.png"),size=(40,40))
-        self.folder_image = ctk.CTkImage(light_image=Image.open("Images/folder_symbol.png"),dark_image=Image.open("Images/folder_symbol.png"),size=(40,40))
-        self.file_image = ctk.CTkImage(light_image=Image.open("Images/file_symbol.png"),dark_image=Image.open("Images/file_symbol.png"),size=(40,40))
+        # self.picture_image = ctk.CTkImage(light_image=Image.open("Images/image_symbol.png"),dark_image=Image.open("Images/image_symbol.png"),size=(40,40))
+        # self.video_image = ctk.CTkImage(light_image=Image.open("Images/video_symbol.png"),dark_image=Image.open("Images/video_symbol.png"),size=(40,40))
+        # self.script_image = ctk.CTkImage(light_image=Image.open("Images/script_symbol.png"),dark_image=Image.open("Images/script_symbol.png"),size=(40,40))
+        # self.folder_image = ctk.CTkImage(light_image=Image.open("Images/folder_symbol.png"),dark_image=Image.open("Images/folder_symbol.png"),size=(40,40))
+        # self.file_image = ctk.CTkImage(light_image=Image.open("Images/file_symbol.png"),dark_image=Image.open("Images/file_symbol.png"),size=(40,40))
         self.frame = ctk.CTkFrame(self,width = 1900,height=800)
         self.files_frame = ctk.CTkFrame(self,width = 900,height=700)
         self.select_saved_folder_button = ctk.CTkButton(self.frame,width=10,text=f"Current saved folder: {self.save_folder}",command=self.choose_save_folder)
@@ -49,7 +49,9 @@ class App(ctk.CTk):
         Enables mainloop
         """
         if debug:
+                self.discovery_frame = ctk.CTkLabel(self)
                 self.setup()
+                self.sent_file_ui(10000000)
         else:
             self.setup_discovery_ui()
             self.network.discover()
@@ -65,7 +67,6 @@ class App(ctk.CTk):
         header.pack()
         self.discovery_frame.pack()
         self.discovery_frame_grid.pack()
-    #FIXME
     def add_user_to_connected_frame(self,addr):
         """
         Adds a user to the discovery frame with the given address.
@@ -145,7 +146,13 @@ class App(ctk.CTk):
         except queue.Empty:
             pass
         self.after(10,self.check_queue)
-        
+    def check_ft_queue(self):
+        try:
+            item =  self.network.queue.get_nowait()
+            command = item['command']
+            
+        except queue.Empty:
+            pass
     def setup(self):
         """
         Refreshes labels, and sets up the area to allow for widgets of files to be added.
@@ -161,11 +168,13 @@ class App(ctk.CTk):
         #set up selected frame things (maybe change all setup things to here)
         self.selected_showing = []
         self.delete_selected_btn = ctk.CTkButton(self,command=self.delete_selected,text='Delete selected')
-        self.send_selected_btn = ctk.CTkButton(self,command=lambda: self.ft.file_send_request(self.selected_paths),text='Send selected') # so far the only thing that interacts with ft.py
+        self.send_selected_btn = ctk.CTkButton(self,command=self.send_selected,text='Send selected') # so far the only thing that interacts with ft.py
         self.delete_selected_btn.pack()
         self.send_selected_btn.pack()
         self.select_saved_folder_button.pack()
         self.showing = []
+        #vars
+        self.waiting = False
         #set up file request pop up
         self.request_frame = ctk.CTkScrollableFrame(self)
         #new gui
@@ -236,24 +245,44 @@ class App(ctk.CTk):
             return
         self.selected_paths.append(path)
         self.refresh_display_buttons()
-    
-    def file_send_request_ui(self,size,file_sizes):
-        self.request_frame.pack()
-        f = self.request_frame
-        ctk.CTkLabel(f,text=f"Want to receive this file?").pack()
-        ctk.CTkLabel(f,text=f"Total file size: {size}").pack()
-        ctk.CTkLabel(f,text="List of files included: ").pack()
-        [ctk.CTkLabel(f,text=f"{key} : {value}").pack() for key,value in file_sizes.items()]
-        ctk.CTkButton(f,text="Click to accept.",command=lambda: self.send_request_decision(True)).pack()
-        ctk.CTkButton(f,text="Click to deny.",command=lambda: self.send_request_decision(False)).pack()
-        
+    def send_selected(self):
+        if not self.waiting:
+            self.ft.file_send_request(self.selected_paths)
+            self.waiting = True
+            l = ctk.CTkLabel(self,text='Waiting for approval..')
+            l.pack()
+        else:
+            l = ctk.CTkLabel(self,text="The receiver still has not responded to the latest send.")
+            l.pack()
+        self.after(2000,l.destroy)
+    def sent_file_ui(self,size):
+        window = ctk.CTkToplevel(self)
+        window.geometry("500x400") 
+        window.title("Transfer Window")
+        bar = ctk.CTkProgressBar(window)
+        bar.pack()
 
+
+    def file_send_request_ui(self,size,file_sizes):
+        self.request_frame.place(relx=.8,rely=.8)
+        f = self.request_frame
+        self.request_labels=[]
+        c = self.request_labels
+        c.append(ctk.CTkLabel(f,text=f"Want to receive this file?").pack())
+        c.append(ctk.CTkLabel(f,text=f"Total file size: {size}").pack())
+        c.append(ctk.CTkLabel(f,text="List of files included: ").pack())
+        c.append([ctk.CTkLabel(f,text=f"{key} : {value}").pack() for key,value in file_sizes.items()])
+        c.append(ctk.CTkButton(f,text="Click to accept.",command=lambda: self.send_request_decision(True)).pack())
+        c.append(ctk.CTkButton(f,text="Click to deny.",command=lambda: self.send_request_decision(False)).pack())
+        
+    #TODO might have to change these to less widgets if it gets too laggy
     def send_request_decision(self,decision):
         if decision:
             self.network.send_request_decision(True)
-
         else:
             self.network.send_request_decision(False)
+        for l in self.request_labels:
+            l.destroy()
     def delete_selected(self):
         self.selected_paths = []
         self.visualization()
@@ -261,7 +290,6 @@ class App(ctk.CTk):
         self.selected_paths.remove(path)
         self.refresh_display_buttons()
     def open_file(self,path):
-
         if os.path.isdir(path):
             self.path=path
         elif os.path.isfile(path):

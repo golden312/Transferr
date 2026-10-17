@@ -104,7 +104,7 @@ class NetworkManager:
         """
         while True:
             conn,addr = self.tcp_sock.accept()
-            if addr[0] != self.connected_ip:
+            if addr[0] != self.connected_ip:   
                 continue
             self.conn = conn
             threading.Thread(target=self.listen,args=(conn,),daemon=True).start()
@@ -131,16 +131,19 @@ class NetworkManager:
                 if typ == "file_start":
                     data= raw_data["DATA"]
                     self.transfer_queue.put({"command":"file_start","info":data})
-                    self.listen_for_commands = False      
+                    self.app.sent_file_ui(self.ft.size)
+                    self.listen_for_commands = False
                 elif typ == "file_send_request":
                     data = raw_data["DATA"]
                     self.queue.put({'command':'received_file_send_request','data':data})
                 elif typ == "send_request_decision":
                     decision = raw_data["DATA"]
                     if decision:
-                        self.ft.send_chosen(self.ft.send_queue.get_nowait())
+                        self.ft.size,paths = self.ft.send_queue.get_nowait()
+                        self.ft.send_chosen(self.ft.size,paths)
                     else:
                         self.ft.send_queue.get_nowait()
+                    self.app.waiting = False
     #ui funcs:
     def send_request_decision(self,decision):
         if decision:

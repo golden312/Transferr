@@ -26,54 +26,59 @@ class FileTransfer:
         file_sizes = {}
         total = 0
         for path in paths:
+            print(f"path: {path}")
             if os.path.isdir(path):
+                i=0
                 for dirpath, dirs, files in os.walk(path):
+                    dir_size = 0
                     for file in files:
-                        print(file,dirpath,path)
+                        # print(file,dirpath,path)
                         file_path = os.path.join(dirpath,file)
-                        rel_path = os.path.relpath(file_path,os.path.dirname(path))
                         size=os.path.getsize(file_path)
-                        if size >= 1000000000:
-                            size_str = f"{size/ 1000000000}GB"
-                        elif size >= 1000000:
-                            size_str = f"{size / 1000000}MB"
-                        elif size >= 1000:
-                            size_str = f"{size/1000}KB"
-                        else:
-                            size_str =f"{size}B"
-                        file_sizes[rel_path] = size_str
+                        dir_size += size
                         total+=size
-                        continue
-            total += os.path.getsize(path)
-        if total >= 1000000000:
-            total_str = f"{total/ 1000000000}GB"
-        elif total >= 1000000:
-            total_str = f"{total / 1000000}MB"
-        elif total >= 1000:
-            total_str = f"{total/1000}KB"
-        else:
-            total_str =f"{total}B"
-        return (total_str,file_sizes)
-            
-    #so basically you get the paths n shit and then after that display a list of the file names and the sizes 
+                        if i == 0:
+                            size_str = self.size_format(size)
+                            file_sizes[os.path.basename(file_path)] = size_str
+                    i=1
+                    # rel_path = os.path.relpath(dirpath,os.path.dirname(path))
+                    size_str = self.size_format(dir_size)
+                    file_sizes[os.path.basename(dirpath)] = size_str
 
+            else:
+                print(f"File: {path}")
+                size= os.path.getsize(path)
+                total += size
+                file_sizes[os.path.basename(path)] = self.size_format(size)
+        return (self.size_format(total),file_sizes)
+            
+    def size_format(self,size):
+        if size >= 1000000000:
+            return f"{size/ 1000000000:.2f}GB"
+        elif size >= 1000000:
+            return f"{size / 1000000:.2f} MB"
+        elif size >= 1000:
+            return f"{size/1000:.2f}KB"
+        else:
+            return f"{size}B"
+    #so basically you get the paths n shit and then after that display a list of the file names and the sizes 
     def file_send_request(self,paths): #TODO Add the name for each file in the paths list
         size,files = self.get_total_size(paths)
         print(f"Total size: {size}")
         print()
         print(*[f"{key} : {value}" for key,value in files.items()],sep="\n")
-        self.send_queue.put(paths)
-        self.network.send_with_type(self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size,'files':files}})
+        self.send_queue.put([size,paths])
+        # self.network.send_with_type(  self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size,'files':files}})
 
         #add files to queue and process if accepted or destroy if not accepted i think
         
-    def send_chosen(self,paths):
+    def send_chosen(self,paths,size):
         """
         Make every path inside (paths) get sent one by one to send_selected
         Args:
             paths (List<str>): list of strings that include full paths  
         """
-
+        self.size = size 
         try:
             for path in paths:
                 # if os.path.isdir(path):
@@ -108,7 +113,7 @@ class FileTransfer:
         """
         size = self.get_file_data(file_name)[1]
         metadata = {"file_name":relative_path,"size":size}
-        print("info:",metadata)
+        # print("info:",metadata)
         self.network.send_with_type(self.network.conn,{"TYPE":"file_start","DATA":metadata})
         with open(file_name,"rb") as s:
             x = 0
@@ -119,6 +124,7 @@ class FileTransfer:
                 self.network.send_raw_data(chunk)
                 # print("Chunk sent:",chunk)
                 x += len(chunk)
+            
         print('Done sending file.')
     def get_file_data(self,file_name):
             """
