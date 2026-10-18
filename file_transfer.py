@@ -6,6 +6,7 @@ class FileTransfer:
         self.queue = network.transfer_queue
         self.send_queue = queue.Queue()
         self.save_folder = "C:\Saved" #change with ui
+        self.current_receive_size = 0
         threading.Thread(target=self.process_queue,daemon=False).start()
         
     def process_queue(self):

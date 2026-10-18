@@ -264,8 +264,11 @@ class App(ctk.CTk):
 
 
     def file_send_request_ui(self,size,file_sizes):
-        self.request_frame.place(relx=.8,rely=.8)
-        f = self.request_frame
+        self.request_window = ctk.CTkToplevel(self)
+        window = self.request_window
+        window.title("Request to receive")
+        window.geometry("400x300")
+        f = window
         self.request_labels=[]
         c = self.request_labels
         c.append(ctk.CTkLabel(f,text=f"Want to receive this file?").pack())
@@ -281,8 +284,7 @@ class App(ctk.CTk):
             self.network.send_request_decision(True)
         else:
             self.network.send_request_decision(False)
-        for l in self.request_labels:
-            l.destroy()
+        self.window.destroy()
     def delete_selected(self):
         self.selected_paths = []
         self.visualization()
