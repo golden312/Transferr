@@ -141,7 +141,7 @@ class NetworkManager:
                     decision = raw_data["DATA"]
                     if decision:
                         self.ft.size,paths = self.ft.send_queue.get_nowait()
-                        self.ft.send_chosen(self.ft.size,paths)
+                        self.ft.send_chosen(paths,self.ft.size)
                     else:
                         self.ft.send_queue.get_nowait()
                     self.app.waiting = False

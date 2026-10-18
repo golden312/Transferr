@@ -258,7 +258,7 @@ class App(ctk.CTk):
             l = ctk.CTkLabel(self,text='Waiting for approval..')
             l.pack()
         else:
-            l = ctk.CTkLabel(self,text="The receiver still has not responded to the latest send.")
+            l = ctk.CTkLabel(self,text="The receiver still has not responded to the latest send or they are still receiving the last send.")
             l.pack()
         self.after(2000,l.destroy)
     def sent_file_ui(self,size):
@@ -271,12 +271,14 @@ class App(ctk.CTk):
         progress_bar_label.pack()
         progress_bar.pack()
         def change_ui():
-            value = int(self.ft.total_received/size * 100)
+            value = round(self.ft.total_received/size * 100)
             print(value)
             progress_bar.set(value/100)
             progress_bar_label.configure(text=f"Downloading folders. {value}% done.")
-            if window.winfo_exists():
-                self.after(10,change_ui)
+            if not window.winfo_exists() or value >= 100:
+                window.destroy()
+                return 
+            self.after(10,change_ui)
         change_ui()
 
 
@@ -298,9 +300,9 @@ class App(ctk.CTk):
     #TODO might have to change these to less widgets if it gets too laggy
     def send_request_decision(self,decision,size=None):
         if decision:
-            self.network.send_request_decision(True)
-            self.ft.size = size
             self.ft.total_received = 0
+            self.ft.size = size
+            self.network.send_request_decision(True)
         else:
             self.network.send_request_decision(False)
         self.request_window.destroy()

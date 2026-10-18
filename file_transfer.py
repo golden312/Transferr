@@ -155,7 +155,7 @@ class FileTransfer:
                         break
                     f.write(chunk)
                     received += len(chunk)
-                self.total_received += len(chunk)
+                    self.total_received += len(chunk)
                 
         except PermissionError:
             print("Permission error; can't open file. (????)")
