@@ -7,7 +7,7 @@ class FileTransfer:
         self.send_queue = queue.Queue()
         self.save_folder = "C:\Saved" #change with ui
         self.current_receive_size = 0
-        self.receive = 0
+        self.total_received = 0
         threading.Thread(target=self.process_queue,daemon=False).start()
         
     def process_queue(self):
@@ -70,7 +70,7 @@ class FileTransfer:
         print()
         print(*[f"{key} : {value}" for key,value in files.items()],sep="\n")
         self.send_queue.put([size,paths])
-        self.network.send_with_type(  self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size,'files':files,'byte_size':byte_size}})
+        self.network.send_with_type(self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size,'files':files,'byte_size':byte_size}})
 
         #add files to queue and process if accepted or destroy if not accepted i think
         
@@ -143,24 +143,24 @@ class FileTransfer:
             file_name (str): relative path for the file
             size (int): size of the file in bytes
         """
-        self.received = 0
+        received = 0
         file_path = os.path.join(self.save_folder,file_name) #figure out why it doesn't make a folder in MacOS
         os.makedirs(os.path.dirname(file_path), exist_ok=True)
         print("path:",file_path)
         try:
             with open(file_path,"wb") as f:
-                while self.received < size:
-                    chunk = self.network.recv_all(self.network.conn,min(1024*1024, size-self.received))
+                while received < size:
+                    chunk = self.network.recv_all(self.network.conn,min(1024*1024, size-received))
                     if not chunk:
                         break
-                    # print("Chunk received:",chunk)
                     f.write(chunk)
-                    self.received += len(chunk)
+                    received += len(chunk)
+                self.total_received += len(chunk)
         except PermissionError:
             print("Permission error; can't open file. (????)")
-            while self.received < size:
-                chunk = self.network.recv_all(self.network.conn,min(1024*1024, size-self.received))
+            while received < size:
+                chunk = self.network.recv_all(self.network.conn,min(1024*1024, size-received))
                 if not chunk:
                     break
-                self.received += len(chunk)
+                received += len(chunk)
         self.network.listen_for_commands = True

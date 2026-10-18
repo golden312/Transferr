@@ -131,7 +131,7 @@ class NetworkManager:
                 if typ == "file_start":
                     data= raw_data["DATA"]
                     self.transfer_queue.put({"command":"file_start","info":data})
-                    self.app.sent_file_ui(self.ft.size)
+                    
                     self.listen_for_commands = False
                 elif typ == "file_send_request":
                     data = raw_data["DATA"]
@@ -147,6 +147,7 @@ class NetworkManager:
     #ui funcs:
     def send_request_decision(self,decision):
         if decision:
+            self.queue.put({"command":"sent_file_ui"})
             self.send_with_type(self.conn,{"TYPE":"send_request_decision","DATA":True})
         else:
             self.send_with_type(self.conn,{"TYPE":"send_request_decision","DATA":False})
