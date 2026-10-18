@@ -7,6 +7,7 @@ class FileTransfer:
         self.send_queue = queue.Queue()
         self.save_folder = "C:\Saved" #change with ui
         self.current_receive_size = 0
+        self.receive = 0
         threading.Thread(target=self.process_queue,daemon=False).start()
         
     def process_queue(self):
@@ -142,24 +143,24 @@ class FileTransfer:
             file_name (str): relative path for the file
             size (int): size of the file in bytes
         """
-        received = 0
+        self.received = 0
         file_path = os.path.join(self.save_folder,file_name) #figure out why it doesn't make a folder in MacOS
         os.makedirs(os.path.dirname(file_path), exist_ok=True)
         print("path:",file_path)
         try:
             with open(file_path,"wb") as f:
-                while received < size:
-                    chunk = self.network.recv_all(self.network.conn,min(1024*1024, size-received))
+                while self.received < size:
+                    chunk = self.network.recv_all(self.network.conn,min(1024*1024, size-self.received))
                     if not chunk:
                         break
                     # print("Chunk received:",chunk)
                     f.write(chunk)
-                    received += len(chunk)
+                    self.received += len(chunk)
         except PermissionError:
             print("Permission error; can't open file. (????)")
-            while received < size:
-                chunk = self.network.recv_all(self.network.conn,min(1024*1024, size-received))
+            while self.received < size:
+                chunk = self.network.recv_all(self.network.conn,min(1024*1024, size-self.received))
                 if not chunk:
                     break
-                received += len(chunk)
+                self.received += len(chunk)
         self.network.listen_for_commands = True

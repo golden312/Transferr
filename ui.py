@@ -153,6 +153,7 @@ class App(ctk.CTk):
             
         except queue.Empty:
             pass
+
     def setup(self):
         """
         Refreshes labels, and sets up the area to allow for widgets of files to be added.
@@ -259,8 +260,17 @@ class App(ctk.CTk):
         window = ctk.CTkToplevel(self)
         window.geometry("500x400") 
         window.title("Transfer Window")
-        bar = ctk.CTkProgressBar(window)
-        bar.pack()
+        progress_bar = ctk.CTkProgressBar(window)
+        progress_bar_label = ctk.CTkLabel(window,text=f"Downloading folders. 0% done. ")
+        progress_bar_label.pack()
+        progress_bar.pack()
+        def change_ui():
+            value = int(self.ft.received/size * 100)
+            progress_bar.set(value)
+            progress_bar_label.configure(text=f"Downloading folders. {value}% done.")
+        if window:
+            self.after(10,change_ui)
+
 
 
     def file_send_request_ui(self,size,file_sizes):
