@@ -275,16 +275,17 @@ class App(ctk.CTk):
         c.append(ctk.CTkLabel(f,text=f"Total file size: {size}").pack())
         c.append(ctk.CTkLabel(f,text="List of files included: ").pack())
         c.append([ctk.CTkLabel(f,text=f"{key} : {value}").pack() for key,value in file_sizes.items()])
-        c.append(ctk.CTkButton(f,text="Click to accept.",command=lambda: self.send_request_decision(True)).pack())
+        c.append(ctk.CTkButton(f,text="Click to accept.",command=lambda: self.send_request_decision(True,size=size)).pack())
         c.append(ctk.CTkButton(f,text="Click to deny.",command=lambda: self.send_request_decision(False)).pack())
         
     #TODO might have to change these to less widgets if it gets too laggy
-    def send_request_decision(self,decision):
+    def send_request_decision(self,decision,size=None):
         if decision:
             self.network.send_request_decision(True)
+            self.ft.size = size
         else:
             self.network.send_request_decision(False)
-        self.window.destroy()
+        self.request_window.destroy()
     def delete_selected(self):
         self.selected_paths = []
         self.visualization()

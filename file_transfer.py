@@ -69,7 +69,7 @@ class FileTransfer:
         print()
         print(*[f"{key} : {value}" for key,value in files.items()],sep="\n")
         self.send_queue.put([size,paths])
-        # self.network.send_with_type(  self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size,'files':files}})
+        self.network.send_with_type(  self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size,'files':files}})
 
         #add files to queue and process if accepted or destroy if not accepted i think
         
