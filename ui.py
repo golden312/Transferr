@@ -263,31 +263,21 @@ class App(ctk.CTk):
         self.after(2000,l.destroy)
     def sent_file_ui(self,size):
         window = ctk.CTkToplevel(self)
-        window.geometry("500x400")
-        window.title("Lag Test")
-
+        window.geometry("500x400") 
+        window.title("Transfer Window")
         progress_bar = ctk.CTkProgressBar(window)
         progress_bar.set(0)
-        progress_bar.pack(pady=20)
-
-        label = ctk.CTkLabel(window, text="Progress: 0%")
-        label.pack()
-
-        value = 0
-        
-        def update():
-            nonlocal value
-
-            if not window.winfo_exists():
-                return
-
-            value = (value + 1) % 101
-            progress_bar.set(value / 100)
-            label.configure(text=f"Progress: {value}%")
-
-            window.after(50, update)
-
-        update()
+        progress_bar_label = ctk.CTkLabel(window,text=f"Downloading folders. 0% done. ")
+        progress_bar_label.pack()
+        progress_bar.pack()
+        def change_ui():
+            value = int(self.ft.total_received/size * 100)
+            print(value)
+            progress_bar.set(value/100)
+            progress_bar_label.configure(text=f"Downloading folders. {value}% done.")
+            if window.winfo_exists():
+                self.after(10,change_ui)
+        change_ui()
 
 
     def file_send_request_ui(self,size,file_sizes,byte_size):

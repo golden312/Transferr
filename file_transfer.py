@@ -28,13 +28,11 @@ class FileTransfer:
         file_sizes = {}
         total = 0
         for path in paths:
-            print(f"path: {path}")
             if os.path.isdir(path):
                 i=0
                 for dirpath, dirs, files in os.walk(path):
                     dir_size = 0
                     for file in files:
-                        # print(file,dirpath,path)
                         file_path = os.path.join(dirpath,file)
                         size=os.path.getsize(file_path)
                         dir_size += size
@@ -85,6 +83,7 @@ class FileTransfer:
         try:
             for path in paths:
                 # if os.path.isdir(path):
+                print(f"path for send_chosen:{path}")
                 self.send_selected(path,os.path.dirname(path)) # get dirname as root to perserve folder structure and not add absolute paths to receiver
         except PermissionError:
             print("Permission error; can't send this file.")
@@ -157,6 +156,7 @@ class FileTransfer:
                     f.write(chunk)
                     received += len(chunk)
                 self.total_received += len(chunk)
+                
         except PermissionError:
             print("Permission error; can't open file. (????)")
             while received < size:
@@ -164,4 +164,5 @@ class FileTransfer:
                 if not chunk:
                     break
                 received += len(chunk)
+                
         self.network.listen_for_commands = True

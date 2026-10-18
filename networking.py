@@ -130,6 +130,7 @@ class NetworkManager:
                 typ = raw_data["TYPE"]
                 if typ == "file_start":
                     data= raw_data["DATA"]
+                    print(data)
                     self.transfer_queue.put({"command":"file_start","info":data})
                     
                     self.listen_for_commands = False
