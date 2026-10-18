@@ -52,7 +52,7 @@ class FileTransfer:
                 size= os.path.getsize(path)
                 total += size
                 file_sizes[os.path.basename(path)] = self.size_format(size)
-        return (self.size_format(total),file_sizes)
+        return (self.size_format(total),file_sizes,total)
             
     def size_format(self,size):
         if size >= 1000000000:
@@ -65,12 +65,12 @@ class FileTransfer:
             return f"{size}B"
     #so basically you get the paths n shit and then after that display a list of the file names and the sizes 
     def file_send_request(self,paths): #TODO Add the name for each file in the paths list
-        size,files = self.get_total_size(paths)
+        size,files,byte_size = self.get_total_size(paths)
         print(f"Total size: {size}")
         print()
         print(*[f"{key} : {value}" for key,value in files.items()],sep="\n")
         self.send_queue.put([size,paths])
-        self.network.send_with_type(  self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size,'files':files}})
+        self.network.send_with_type(  self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size,'files':files,'byte_size':byte_size}})
 
         #add files to queue and process if accepted or destroy if not accepted i think
         

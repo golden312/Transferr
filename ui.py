@@ -139,9 +139,11 @@ class App(ctk.CTk):
                 self.setup()
             elif command == "received_file_send_request":
                 data = item['data']
+                print(data)
                 size = data['size']
+                byte_size = data['byte_size']
                 file_sizes = data['files']
-                self.file_send_request_ui(size,file_sizes)
+                self.file_send_request_ui(size,file_sizes,byte_size)
                 
         except queue.Empty:
             pass
@@ -261,6 +263,7 @@ class App(ctk.CTk):
         window.geometry("500x400") 
         window.title("Transfer Window")
         progress_bar = ctk.CTkProgressBar(window)
+        progress_bar.set(0)
         progress_bar_label = ctk.CTkLabel(window,text=f"Downloading folders. 0% done. ")
         progress_bar_label.pack()
         progress_bar.pack()
@@ -271,9 +274,7 @@ class App(ctk.CTk):
         if window:
             self.after(10,change_ui)
 
-
-
-    def file_send_request_ui(self,size,file_sizes):
+    def file_send_request_ui(self,size,file_sizes,byte_size):
         self.request_window = ctk.CTkToplevel(self)
         window = self.request_window
         window.title("Request to receive")
@@ -285,7 +286,7 @@ class App(ctk.CTk):
         c.append(ctk.CTkLabel(f,text=f"Total file size: {size}").pack())
         c.append(ctk.CTkLabel(f,text="List of files included: ").pack())
         c.append([ctk.CTkLabel(f,text=f"{key} : {value}").pack() for key,value in file_sizes.items()])
-        c.append(ctk.CTkButton(f,text="Click to accept.",command=lambda: self.send_request_decision(True,size=size)).pack())
+        c.append(ctk.CTkButton(f,text="Click to accept.",command=lambda: self.send_request_decision(True,size=byte_size)).pack())
         c.append(ctk.CTkButton(f,text="Click to deny.",command=lambda: self.send_request_decision(False)).pack())
         
     #TODO might have to change these to less widgets if it gets too laggy
