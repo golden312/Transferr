@@ -144,6 +144,8 @@ class NetworkManager:
                     else:
                         self.ft.send_queue.get_nowait()
                     self.app.waiting = False
+            else:
+                time.sleep(0.1)
     #ui funcs:
     def send_request_decision(self,decision):
         if decision:
