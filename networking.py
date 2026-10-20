@@ -57,9 +57,9 @@ class NetworkManager:
             data, addr = self.udp_sock.recvfrom(1024)
             if addr[0] in (self.own_ip,'127.0.0.1'):
                 continue
-            if data == b"discovery":
+            if data[0] == b"d":
                 if addr not in self.discovered:
-                    self.queue.put({"command":"discovered_ip","ip":addr[0],"port":addr[1]})
+                    self.queue.put({"command":"discovered_ip","ip":addr[0],"port":addr[1],"name":data[1:]})
                 self.discovered.add(addr)  # if after a couple seconds if not receive another one then remove
             elif data == b"connection_request" and addr not in self.requested:
                 self.requested.add(addr)
@@ -70,10 +70,10 @@ class NetworkManager:
                 self.searching=False
                 break
     def send_discovery_info(self):
-            """Periodically send udp info to every device connected to the network listening on same port """
+            """Periodically send udp info to every device connected to the network listening on same port. """
             while self.searching:
                 time.sleep(1)
-                self.udp_sock.sendto(b"discovery",("255.255.255.255",self.find_port))
+                self.udp_sock.sendto(f"d{socket.gethostname()}".encode(),("255.255.255.255",self.find_port))
     def send_connection_request(self,addr):
         for _ in range(10):
             self.udp_sock.sendto(b"connection_request",addr)
@@ -140,9 +140,9 @@ class NetworkManager:
                 elif typ == "send_request_decision":
                     decision = raw_data["DATA"]
                     if decision:
-                        self.ft.size,paths = self.ft.send_queue.get_nowait()
-                        self.ft.send_chosen(paths,self.ft.size)
-                        self.queue.put("sent_file_ui_sending")
+                        self.ft.size,paths,byte_size = self.ft.send_queue.get_nowait()
+                        self.queue.put({"command":"sent_file_ui_sent"})
+                        self.ft.send_chosen(paths,byte_size)
                     else:
                         self.ft.send_queue.get_nowait()
                     self.app.waiting = False

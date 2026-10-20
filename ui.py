@@ -66,7 +66,7 @@ class App(ctk.CTk):
         header.pack()
         self.discovery_frame.pack()
         self.discovery_frame_grid.pack()
-    def add_user_to_connected_frame(self,addr):
+    def add_user_to_connected_frame(self,addr,name):
         """
         Adds a user to the discovery frame with the given address.
         Adds the button and address to a list to track them.
@@ -75,12 +75,12 @@ class App(ctk.CTk):
             addr (str): address given.
         """
         #width and height should be relative
-        l = ctk.CTkButton(self.discovery_frame_grid,text=addr[0],width=200,height=100)
-        l.configure(command = lambda addr2 = addr, label = l: self.connect_with_addr(addr2,label))
+        l = ctk.CTkButton(self.discovery_frame_grid,text=name,width=200,height=100)
+        l.configure(command = lambda addr2 = addr, label = l: self.connect_with_addr(addr2,label,name))
         l.grid()
         self.discoverd_addr_btns_with_addr.append((l,addr))
-    def connect_with_addr(self,addr,l):
-        l.configure(text=f"Requesting to connect to {addr}...",command=None)
+    def connect_with_addr(self,addr,l,name):
+        l.configure(text=f"Requesting to connect to {name}...",command=None)
         self.network.send_connection_request(addr)
     def on_scroll_up(self, event):
         """
@@ -127,7 +127,8 @@ class App(ctk.CTk):
             if command == "discovered_ip":
                 ip = item["ip"]
                 port = item["port"]
-                self.add_user_to_connected_frame((ip,port))
+                name = item["name"]
+                self.add_user_to_connected_frame((ip,port),name)
             elif command == "connection_request_received":
                 addr = item["addr"]
                 for itm in self.discoverd_addr_btns_with_addr:
@@ -146,7 +147,7 @@ class App(ctk.CTk):
             elif command == "sent_file_ui":
                 self.sent_file_ui(self.ft.size,receiving=True)
             elif command == "sent_file_ui_sent":
-                self.sent_file_ui(self.ft.size,receiving=False)
+                self.sent_file_ui(self.ft.send_size,receiving=False)
 
                 
         except queue.Empty:
@@ -268,14 +269,14 @@ class App(ctk.CTk):
         window.title("Transfer Window")
         progress_bar = ctk.CTkProgressBar(window)
         progress_bar.set(0)
-        progress_bar_label = ctk.CTkLabel(window,text=f"Downloading folders. 0% done. " if receiving else f"Sending folders. 0% done")
+        progress_bar_label = ctk.CTkLabel(window,text=f"Downloading files. 0% done. " if receiving else f"Sending files. 0% done")
         progress_bar_label.pack()
         progress_bar.pack()
         def change_ui_receiving():
             value = round(self.ft.total_received/size * 100)
             print(value)
             progress_bar.set(value/100)
-            progress_bar_label.configure(text=f"Downloading folders. {value}% done.")
+            progress_bar_label.configure(text=f"Downloading files. {value}% done.")
             if not window.winfo_exists() or value >= 100:
                 window.destroy()
                 return 
@@ -284,12 +285,15 @@ class App(ctk.CTk):
             value = round(self.ft.total_sent/size * 100)
             print(value)
             progress_bar.set(value/100)
-            progress_bar_label.configure(text=f"Downloading folders. {value}% done.")
+            progress_bar_label.configure(text=f"Sending files. {value}% done.")
             if not window.winfo_exists() or value >= 100:
                 window.destroy()
                 return
             self.after(10,change_ui_sending)
-        change_ui_receiving()
+        if receiving:
+            change_ui_receiving()
+        else:
+            change_ui_sending()
 
 
 
