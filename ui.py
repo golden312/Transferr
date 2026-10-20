@@ -51,7 +51,6 @@ class App(ctk.CTk):
         if debug:
                 self.discovery_frame = ctk.CTkLabel(self)
                 self.setup()
-                self.sent_file_ui(10000000)
         else:
             self.setup_discovery_ui()
             self.network.discover()
@@ -145,7 +144,9 @@ class App(ctk.CTk):
                 file_sizes = data['files']
                 self.file_send_request_ui(size,file_sizes,byte_size)
             elif command == "sent_file_ui":
-                self.sent_file_ui(self.ft.size)
+                self.sent_file_ui(self.ft.size,receiving=True)
+            elif command == "sent_file_ui_sent":
+                self.sent_file_ui(self.ft.size,receiving=False)
 
                 
         except queue.Empty:
@@ -261,16 +262,16 @@ class App(ctk.CTk):
             l = ctk.CTkLabel(self,text="The receiver still has not responded to the latest send or they are still receiving the last send.")
             l.pack()
         self.after(2000,l.destroy)
-    def sent_file_ui(self,size):
+    def sent_file_ui(self,size,receiving=False):
         window = ctk.CTkToplevel(self)
         window.geometry("500x400") 
         window.title("Transfer Window")
         progress_bar = ctk.CTkProgressBar(window)
         progress_bar.set(0)
-        progress_bar_label = ctk.CTkLabel(window,text=f"Downloading folders. 0% done. ")
+        progress_bar_label = ctk.CTkLabel(window,text=f"Downloading folders. 0% done. " if receiving else f"Sending folders. 0% done")
         progress_bar_label.pack()
         progress_bar.pack()
-        def change_ui():
+        def change_ui_receiving():
             value = round(self.ft.total_received/size * 100)
             print(value)
             progress_bar.set(value/100)
@@ -278,8 +279,18 @@ class App(ctk.CTk):
             if not window.winfo_exists() or value >= 100:
                 window.destroy()
                 return 
-            self.after(10,change_ui)
-        change_ui()
+            self.after(10,change_ui_receiving)
+        def change_ui_sending():
+            value = round(self.ft.total_sent/size * 100)
+            print(value)
+            progress_bar.set(value/100)
+            progress_bar_label.configure(text=f"Downloading folders. {value}% done.")
+            if not window.winfo_exists() or value >= 100:
+                window.destroy()
+                return
+            self.after(10,change_ui_sending)
+        change_ui_receiving()
+
 
 
     def file_send_request_ui(self,size,file_sizes,byte_size):

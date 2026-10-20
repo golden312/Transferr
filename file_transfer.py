@@ -8,6 +8,7 @@ class FileTransfer:
         self.save_folder = "C:\Saved" #change with ui
         self.current_receive_size = 0
         self.total_received = 0
+        self.total_sent = 0
         threading.Thread(target=self.process_queue,daemon=False).start()
         
     def process_queue(self):
@@ -79,6 +80,7 @@ class FileTransfer:
         Args:
             paths (List<str>): list of strings that include full paths  
         """
+        self.total_sent = 0
         self.size = size 
         try:
             for path in paths:
@@ -115,7 +117,6 @@ class FileTransfer:
         """
         size = self.get_file_data(file_name)[1]
         metadata = {"file_name":relative_path,"size":size}
-        # print("info:",metadata)
         self.network.send_with_type(self.network.conn,{"TYPE":"file_start","DATA":metadata})
         with open(file_name,"rb") as s:
             x = 0
@@ -124,8 +125,8 @@ class FileTransfer:
                 if not chunk:
                     return
                 self.network.send_raw_data(chunk)
-                # print("Chunk sent:",chunk)
                 x += len(chunk)
+                self.total_sent += len(chunk)
             
         print('Done sending file.')
     def get_file_data(self,file_name):

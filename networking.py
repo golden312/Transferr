@@ -142,6 +142,7 @@ class NetworkManager:
                     if decision:
                         self.ft.size,paths = self.ft.send_queue.get_nowait()
                         self.ft.send_chosen(paths,self.ft.size)
+                        self.queue.put("sent_file_ui_sending")
                     else:
                         self.ft.send_queue.get_nowait()
                     self.app.waiting = False
