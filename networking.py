@@ -57,13 +57,15 @@ class NetworkManager:
             data, addr = self.udp_sock.recvfrom(1024)
             if addr[0] in (self.own_ip,'127.0.0.1'):
                 continue
-            if data[0] == b"d":
+            if data[0:1] == b"d":
+                print("passed1")
                 if addr not in self.discovered:
-                    self.queue.put({"command":"discovered_ip","ip":addr[0],"port":addr[1],"name":data[1:]})
+                    print("passed2")
+                    self.queue.put({"command":"discovered_ip","ip":addr[0],"port":addr[1],"name":data[1:].decode()})
                 self.discovered.add(addr)  # if after a couple seconds if not receive another one then remove
-            elif data == b"connection_request" and addr not in self.requested:
+            elif data[0:1] == b"c" and addr not in self.requested:
                 self.requested.add(addr)
-                self.queue.put({"command":"connection_request_received","addr":addr})
+                self.queue.put({"command":"connection_request_received","addr":addr,"name":data[1:].decode()})
             elif data == b"request_accepted":
                 self.connected_ip,self.connected_port = addr
                 self.connect()
@@ -76,7 +78,7 @@ class NetworkManager:
                 self.udp_sock.sendto(f"d{socket.gethostname()}".encode(),("255.255.255.255",self.find_port))
     def send_connection_request(self,addr):
         for _ in range(10):
-            self.udp_sock.sendto(b"connection_request",addr)
+            self.udp_sock.sendto(f"c{socket.gethostname()}".encode(),addr)
             #if still not accepted after 10 seconds add smth in queue to remove btn or wtv idfk
     def accept_connection(self,addr):
         """

@@ -131,10 +131,11 @@ class App(ctk.CTk):
                 self.add_user_to_connected_frame((ip,port),name)
             elif command == "connection_request_received":
                 addr = item["addr"]
+                name = item["name"]
                 for itm in self.discoverd_addr_btns_with_addr:
                     if itm[1] == addr:
                         l = itm[0]
-                        l.configure(text=f"{addr[0]} would like to pair. Click to pair.",command=lambda addr2 = addr: self.network.accept_connection(addr2))
+                        l.configure(text=f"{name} would like to pair. Click to pair.",command=lambda addr2 = addr: self.network.accept_connection(addr2))
             elif command == "start_file_selection":
                 self.setup()
             elif command == "received_file_send_request":
