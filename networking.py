@@ -57,15 +57,19 @@ class NetworkManager:
             data, addr = self.udp_sock.recvfrom(1024)
             if addr[0] in (self.own_ip,'127.0.0.1'):
                 continue
-            if data[0:1] == b"d":
+            if data[0:3] == b"ddd":
                 print("passed1")
                 if addr not in self.discovered:
                     print("passed2")
                     self.queue.put({"command":"discovered_ip","ip":addr[0],"port":addr[1],"name":data[1:].decode()})
                 self.discovered.add(addr)  # if after a couple seconds if not receive another one then remove
-            elif data[0:1] == b"c" and addr not in self.requested:
+            elif data[0:3] == b"ccc" and addr not in self.requested:
                 self.requested.add(addr)
                 self.queue.put({"command":"connection_request_received","addr":addr,"name":data[1:].decode()})
+            elif data == b"stop_discovery":
+                if addr in self.discovered:
+                    self.queue.put({"command":"stop_discovery","addr":addr})
+                    self.discovered.remove(addr)
             elif data == b"request_accepted":
                 self.connected_ip,self.connected_port = addr
                 self.connect()
@@ -75,10 +79,10 @@ class NetworkManager:
             """Periodically send udp info to every device connected to the network listening on same port. """
             while self.searching:
                 time.sleep(1)
-                self.udp_sock.sendto(f"d{socket.gethostname()}".encode(),("255.255.255.255",self.find_port))
+                self.udp_sock.sendto(f"ddd{socket.gethostname()}".encode(),("255.255.255.255",self.find_port))
     def send_connection_request(self,addr):
         for _ in range(10):
-            self.udp_sock.sendto(f"c{socket.gethostname()}".encode(),addr)
+            self.udp_sock.sendto(f"ccc{socket.gethostname()}".encode(),addr)
             #if still not accepted after 10 seconds add smth in queue to remove btn or wtv idfk
     def accept_connection(self,addr):
         """
@@ -89,8 +93,9 @@ class NetworkManager:
         self.searching = self.discovering = False
         self.start_connection() #init connection before sending confirmation
         self.connected_ip = addr[0]
-        for _ in range(50):
+        for _ in range(100):
             self.udp_sock.sendto(b"request_accepted",addr) # send multiple times so basically impossible for there to be lost packets
+            self.udp_sock.sendto(b"stop_discovery",("255.255.255.255",self.find_port))
     def start_connection(self):
         """
         This function is for the person who accepted the request. Initiate tcp socket and wait for connection.
@@ -144,7 +149,7 @@ class NetworkManager:
                     if decision:
                         self.ft.size,paths,byte_size = self.ft.send_queue.get_nowait()
                         self.queue.put({"command":"sent_file_ui_sent"})
-                        self.ft.send_chosen(paths,byte_size)
+                        threading.Thread(target=self.ft.send_chosen,args=(paths,byte_size),daemon=False).start()
                     else:
                         self.ft.send_queue.get_nowait()
                     self.app.waiting = False

@@ -38,7 +38,7 @@ class App(ctk.CTk):
         self.paths_showing = []
         self.label_paths = []
         self.connection_labels = []
-        self.discoverd_addr_btns_with_addr = []
+        self.discoverd_addr_btns_with_addr = {}
         #queues
         self.ft = ft
         self.network = network
@@ -78,7 +78,7 @@ class App(ctk.CTk):
         l = ctk.CTkButton(self.discovery_frame_grid,text=name,width=200,height=100)
         l.configure(command = lambda addr2 = addr, label = l: self.connect_with_addr(addr2,label,name))
         l.grid()
-        self.discoverd_addr_btns_with_addr.append((l,addr))
+        self.discoverd_addr_btns_with_addr[addr] = l
     def connect_with_addr(self,addr,l,name):
         l.configure(text=f"Requesting to connect to {name}...",command=None)
         self.network.send_connection_request(addr)
@@ -132,10 +132,17 @@ class App(ctk.CTk):
             elif command == "connection_request_received":
                 addr = item["addr"]
                 name = item["name"]
-                for itm in self.discoverd_addr_btns_with_addr:
-                    if itm[1] == addr:
-                        l = itm[0]
+                for addr1,l in self.discoverd_addr_btns_with_addr.items():
+                    if addr1 == addr:
                         l.configure(text=f"{name} would like to pair. Click to pair.",command=lambda addr2 = addr: self.network.accept_connection(addr2))
+            elif command == "stop_discovery":
+                addr = item["addr"]
+                for addr1,l in self.discoverd_addr_btns_with_addr.items():
+                    if addr1 == addr:
+                        l.unpack()
+                        l.destroy()
+                        del self.discoverd_addr_btns_with_addr[addr]
+                    
             elif command == "start_file_selection":
                 self.setup()
             elif command == "received_file_send_request":
@@ -149,7 +156,6 @@ class App(ctk.CTk):
                 self.sent_file_ui(self.ft.size,receiving=True)
             elif command == "sent_file_ui_sent":
                 self.sent_file_ui(self.ft.send_size,receiving=False)
-
                 
         except queue.Empty:
             pass

@@ -9,5 +9,5 @@ network.setup_ft_app(file_transfer,app)
 app.start(debug=False)
 
 # TODO: Make it so that u can send and receive at once
-# TODO: Make it so that if someone connects they send a "cancel discovery" so that it doesnt show that they can still be discovered
 # TODO: Encryption
+# TODO: DONE. CHECK IF IT WORKS. Make it so that if someone connects they send a "cancel discovery" so that it doesnt show that they can still be discovered
