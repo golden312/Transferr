@@ -6,7 +6,7 @@ network = NetworkManager()
 file_transfer = FileTransfer(network)
 app = App(network,file_transfer)
 network.setup_ft_app(file_transfer,app)
-app.start(debug=False)
+app.start(debug=True)
 
 # TODO: Make it so that u can send and receive at once
 # TODO: Encryption

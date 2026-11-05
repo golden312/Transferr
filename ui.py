@@ -20,7 +20,7 @@ class App(ctk.CTk):
         # self.folder_image = ctk.CTkImage(light_image=Image.open("Images/folder_symbol.png"),dark_image=Image.open("Images/folder_symbol.png"),size=(40,40))
         # self.file_image = ctk.CTkImage(light_image=Image.open("Images/file_symbol.png"),dark_image=Image.open("Images/file_symbol.png"),size=(40,40))
         self.frame = ctk.CTkFrame(self,width = 1900,height=800)
-        self.files_frame = ctk.CTkFrame(self,width = 900,height=700)
+        self.files_frame = ctk.CTkFrame(self,width = 900,height=500)
         self.select_saved_folder_button = ctk.CTkButton(self.frame,width=10,text=f"Current saved folder: {self.save_folder}",command=self.choose_save_folder)
         self.bind("<Button-4>",self.on_scroll_up)
         self.bind("<Button-5>",self.on_scroll_down)
@@ -104,11 +104,12 @@ class App(ctk.CTk):
         When scrolling down, get the widget with the current mouse coordinates 
         to see if you're scrolling on a widget. if u are, change the scroll bar value and refresh display
         """
+
         widget = self.winfo_containing(
             event.x_root,
             event.y_root
         )
-        # print(widget)
+        print(widget)
         while widget:
             if widget == self.files_frame:
                 if self.files_bar_value > 0:
@@ -178,12 +179,15 @@ class App(ctk.CTk):
             l.destroy()
         self.discovery_frame.pack_forget()
         self.frame.pack()
-        self.files_frame.place(relx=0.5,rely=0.6,anchor="center")
+        self.files_frame.place(relx=0.5,rely=0.45,anchor="center")
         self.files_frame.grid_propagate(False)
+        #History panel
+        self.history_frame = ctk.CTkFrame(self,width=800,height=150,bg_color='blue')
+        self.history_frame.place(relx=0.1,rely=.72)
         #set up selected frame things (maybe change all setup things to here)
         self.selected_showing = []
         self.delete_selected_btn = ctk.CTkButton(self,command=self.delete_selected,text='Delete selected')
-        self.send_selected_btn = ctk.CTkButton(self,command=self.send_selected,text='Send selected') # so far the only thing that interacts with ft.py
+        self.send_selected_btn = ctk.CTkButton(self,command=self.send_selected,text='Send selected') 
         self.delete_selected_btn.pack()
         self.send_selected_btn.pack()
         self.select_saved_folder_button.pack()
@@ -205,7 +209,7 @@ class App(ctk.CTk):
             label = ctk.CTkButton(
                 self.files_frame,
                 width=225,
-                height=70,
+                height=50,
                 bg_color="blue"
             )
             label.grid(row=row, column=column)
@@ -237,6 +241,8 @@ class App(ctk.CTk):
                 label.grid()
             else:
                 label.grid_remove()
+    def history_panel_update():
+        pass
     def select_files(self,paths):
         """
         Adds paths to the selected_paths list not including duplicates. Keeps full path. Refreshes buttonlist afterwards.
@@ -260,7 +266,7 @@ class App(ctk.CTk):
             return
         self.selected_paths.append(path)
         self.refresh_display_buttons()
-    def send_selected(self):
+    def send_selected(self): # so far the only thing that interacts with ft.py
         if not self.waiting:
             self.ft.file_send_request(self.selected_paths)
             self.waiting = True
