@@ -1,4 +1,4 @@
-import socket,threading,queue,time,json,random
+import socket,threading,queue,time,json,random,encryption
 class NetworkManager:
     def __init__(self,transfer_port=5000,find_port=5001):
         self.HEADER = 64
@@ -13,6 +13,8 @@ class NetworkManager:
         self.guess = False
         self.listen_for_commands = True
         self.searching = True
+        self.private_key,self.public_key = encryption.generate_keys()
+        self.conn_public_key = None
     def setup_ft_app(self,ft,app):
         self.ft = ft
         self.app = app
@@ -135,7 +137,10 @@ class NetworkManager:
             if self.listen_for_commands:
                 raw_data = self.recv_data(conn)
                 typ = raw_data["TYPE"]
-                if typ == "file_start":
+                if typ == "public_key":
+                    public_key_bytes = raw_data["DATA"]
+                    self.conn_public_key = encryption.get_pub_key_from_bytes(public_key_bytes)
+                elif typ == "file_start":
                     data= raw_data["DATA"]
                     print(data)
                     self.transfer_queue.put({"command":"file_start","info":data})
@@ -155,13 +160,28 @@ class NetworkManager:
                     self.app.waiting = False
             else:
                 time.sleep(0.1)
+
+
+    #encryption
+    def send_key(self):
+        self.send_with_type(self.conn,{"TYPE":"public_key",'data':encryption.pub_raw(self.public_key)})
+    
     #ui funcs:
     def send_request_decision(self,decision):
+        '''
+        Send request decision.
+        '''
         if decision:
             self.queue.put({"command":"sent_file_ui"})
             self.send_with_type(self.conn,{"TYPE":"send_request_decision","DATA":True})
         else:
             self.send_with_type(self.conn,{"TYPE":"send_request_decision","DATA":False})
+
+
+
+
+
+
     def recv_all(self,conn,size):
         data = b''
         while len(data) < size:

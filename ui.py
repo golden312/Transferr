@@ -57,7 +57,7 @@ class App(ctk.CTk):
         self.mainloop()
     def setup_discovery_ui(self):
         """
-        
+        Initiate the udp discovery ui
         """
         self.discovery_frame = ctk.CTkFrame(self,width =1900,height=800)
         self.discovery_frame_grid = ctk.CTkFrame(self.discovery_frame,width =1900,height=800)
@@ -242,6 +242,9 @@ class App(ctk.CTk):
             else:
                 label.grid_remove()
     def history_panel_update():
+        '''
+        History panel shows the last 5 sends and receives
+        '''
         pass
     def select_files(self,paths):
         """
@@ -311,6 +314,9 @@ class App(ctk.CTk):
 
 
     def file_send_request_ui(self,size,file_sizes,byte_size):
+        '''
+        Receive a request to send a file along with the option
+        '''
         self.request_window = ctk.CTkToplevel(self)
         window = self.request_window
         window.title("Request to receive")
@@ -321,12 +327,15 @@ class App(ctk.CTk):
         c.append(ctk.CTkLabel(f,text=f"Want to receive this file?").pack())
         c.append(ctk.CTkLabel(f,text=f"Total file size: {size}").pack())
         c.append(ctk.CTkLabel(f,text="List of files included: ").pack())
+        #TODO might have to change these to less widgets if it gets too laggy
         c.append([ctk.CTkLabel(f,text=f"{key} : {value}").pack() for key,value in file_sizes.items()])
         c.append(ctk.CTkButton(f,text="Click to accept.",command=lambda: self.send_request_decision(True,size=byte_size)).pack())
         c.append(ctk.CTkButton(f,text="Click to deny.",command=lambda: self.send_request_decision(False)).pack())
         
-    #TODO might have to change these to less widgets if it gets too laggy
     def send_request_decision(self,decision,size=None):
+        '''
+        Send to the sender your decision
+        '''
         if decision:
             self.ft.total_received = 0
             self.ft.size = size
