@@ -12,4 +12,4 @@ app.start(debug=True)
 # TODO: Encryption
 # TODO: DONE. CHECK IF IT WORKS. Make it so that if someone connects they send a "cancel discovery" so that it doesnt show that they can still be discovered
 # TODO: add hashing to make sure no corruption for files
-# TODO:
+# TODO: REFACTOR FRAMING
