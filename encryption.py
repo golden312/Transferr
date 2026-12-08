@@ -33,5 +33,3 @@ def decode_message(priv_key,pub_key,data):
     '''
     Using the local private key and the other person's public key, derive data encoded by X22519
     '''
-
-

@@ -9,7 +9,7 @@ class FileTransfer:
         self.current_receive_size = 0
         self.total_received = 0
         self.total_sent = 0
-        threading.Thread(target=self.process_queue,daemon=False).start()
+        threading.Thread(target=self.process_queue,daemon=True).start()
         
     def process_queue(self):
         """

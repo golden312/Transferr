@@ -11,3 +11,5 @@ app.start(debug=True)
 # TODO: Make it so that u can send and receive at once
 # TODO: Encryption
 # TODO: DONE. CHECK IF IT WORKS. Make it so that if someone connects they send a "cancel discovery" so that it doesnt show that they can still be discovered
+# TODO: add hashing to make sure no corruption for files
+# TODO:

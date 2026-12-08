@@ -126,7 +126,7 @@ class NetworkManager:
         #declare socket
         s = socket.socket()
         s.connect((self.connected_ip,self.port))
-        threading.Thread(target=self.listen,args=(s,),daemon=False).start()
+        threading.Thread(target=self.listen,args=(s,),daemon=True).start()
         self.conn = s
         self.queue.put({"command":"start_file_selection"})
     def listen(self,conn):
@@ -136,6 +136,9 @@ class NetworkManager:
         while True:
             if self.listen_for_commands:
                 raw_data = self.recv_data(conn)
+                if raw_data is None:
+                    self.queue.put({"command":"disconnected","info":conn})
+                    break
                 typ = raw_data["TYPE"]
                 if typ == "public_key":
                     public_key_bytes = raw_data["DATA"]
@@ -154,7 +157,7 @@ class NetworkManager:
                     if decision:
                         self.ft.size,paths,byte_size = self.ft.send_queue.get_nowait()
                         self.queue.put({"command":"sent_file_ui_sent"})
-                        threading.Thread(target=self.ft.send_chosen,args=(paths,byte_size),daemon=False).start()
+                        threading.Thread(target=self.ft.send_chosen,args=(paths,byte_size),daemon=True).start()
                     else:
                         self.ft.send_queue.get_nowait()
                     self.app.waiting = False

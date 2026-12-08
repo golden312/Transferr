@@ -138,12 +138,15 @@ class App(ctk.CTk):
                         l.configure(text=f"{name} would like to pair. Click to pair.",command=lambda addr2 = addr: self.network.accept_connection(addr2))
             elif command == "stop_discovery":
                 addr = item["addr"]
+                addresses = []
                 for addr1,l in self.discoverd_addr_btns_with_addr.items():
                     if addr1 == addr:
-                        l.unpack()
                         l.destroy()
-                        del self.discoverd_addr_btns_with_addr[addr]
-                    
+                        addresses.append(addr)
+                for addr in addresses:
+                    del self.discoverd_addr_btns_with_addr[addr]
+            elif command == "disconnected":
+                print("Disconnected")
             elif command == "start_file_selection":
                 self.setup()
             elif command == "received_file_send_request":
@@ -158,9 +161,10 @@ class App(ctk.CTk):
             elif command == "sent_file_ui_sent":
                 self.sent_file_ui(self.ft.send_size,receiving=False)
                 
-        except queue.Empty:
-            pass
-        self.after(10,self.check_queue)
+        except Exception as e:
+            print(e)
+        finally:
+            self.after(10,self.check_queue)
     def check_ft_queue(self):
         try:
             item =  self.network.queue.get_nowait()
