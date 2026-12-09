@@ -1,7 +1,15 @@
-import socket,threading,queue,time,json,random,encryption
+import socket,threading,queue,time,json,random,encryption,struct
+KIND_JSON, KIND_CHUNK = 0,1
+HEADER_FMT = "!BI"
+HEADER_SIZE = struct.calcsize(HEADER_FMT)
+MAX_FRAME = 1024 * 1024 * 16 
+class ProtocolError(Exception):
+    '''
+    placeholder class just to add an exception for if length of chunk > max receivable length 
+    '''
+    pass
 class NetworkManager:
     def __init__(self,transfer_port=5000,find_port=5001):
-        self.HEADER = 64
         self.own_ip = socket.gethostbyname(socket.gethostname())
         self.ip = socket.gethostbyname(socket.gethostname())
         self.port = transfer_port
@@ -11,10 +19,10 @@ class NetworkManager:
         self.queue = queue.Queue()
         self.transfer_queue = queue.Queue()
         self.guess = False
-        self.listen_for_commands = True
         self.searching = True
         self.private_key,self.public_key = encryption.generate_keys()
         self.conn_public_key = None
+        self.send_lock = threading.Lock()
     def setup_ft_app(self,ft,app):
         self.ft = ft
         self.app = app
@@ -129,40 +137,54 @@ class NetworkManager:
         threading.Thread(target=self.listen,args=(s,),daemon=True).start()
         self.conn = s
         self.queue.put({"command":"start_file_selection"})
+
     def listen(self,conn):
         """
         Listens for commands from the other device
         """
+        reason = None
         while True:
-            if self.listen_for_commands:
-                raw_data = self.recv_data(conn)
-                if raw_data is None:
-                    self.queue.put({"command":"disconnected","info":conn})
-                    break
-                typ = raw_data["TYPE"]
-                if typ == "public_key":
-                    public_key_bytes = raw_data["DATA"]
-                    self.conn_public_key = encryption.get_pub_key_from_bytes(public_key_bytes)
-                elif typ == "file_start":
-                    data= raw_data["DATA"]
-                    print(data)
-                    self.transfer_queue.put({"command":"file_start","info":data})
-                    
-                    self.listen_for_commands = False
-                elif typ == "file_send_request":
-                    data = raw_data["DATA"]
-                    self.queue.put({'command':'received_file_send_request','data':data})
-                elif typ == "send_request_decision":
-                    decision = raw_data["DATA"]
-                    if decision:
-                        self.ft.size,paths,byte_size = self.ft.send_queue.get_nowait()
-                        self.queue.put({"command":"sent_file_ui_sent"})
-                        threading.Thread(target=self.ft.send_chosen,args=(paths,byte_size),daemon=True).start()
-                    else:
-                        self.ft.send_queue.get_nowait()
-                    self.app.waiting = False
+            try:
+                kind,payload = self.recv_frame(conn)
+            except ConnectionError:
+                reason = "Peer disconnected"
+                break
+            except ProtocolError as e:
+                reason = f"Protocol error: {e}"
+                break
+            except OSError as e:
+                reason = f"Connection lost: {e}"
+                break
+            try:
+                if kind == KIND_CHUNK:
+                    self.ft.on_file_chunk(payload)
+                else:
+                    self.handle_command(json.loads(payload))
+            except Exception as e:
+                print(f"Listen error: {e}")
+        self.queue.put({"command":"disconnected","reason":reason})
+    def handle_command(self,msg):
+        typ = msg["TYPE"]
+        data = msg.get("DATA")
+        if typ == "public_key":
+            public_key_bytes = data
+            self.conn_public_key = encryption.get_pub_key_from_bytes(public_key_bytes)
+        elif typ == "file_start":
+            self.ft.on_file_start(data)
+        elif typ == "file_send_request":
+            self.queue.put({'command':'received_file_send_request','data':data})
+        elif typ == "send_request_decision":
+            if data:
+                self.ft.size,paths,byte_size = self.ft.send_queue.get_nowait()
+                self.queue.put({"command":"sent_file_ui_sent"})
+                threading.Thread(target=self.ft.send_chosen,args=(paths,byte_size),daemon=True).start()
             else:
-                time.sleep(0.1)
+                self.ft.send_queue.get_nowait()
+            self.app.waiting = False #what
+
+
+
+
 
 
     #encryption
@@ -180,32 +202,31 @@ class NetworkManager:
         else:
             self.send_with_type(self.conn,{"TYPE":"send_request_decision","DATA":False})
 
-
-
-
-
-
     def recv_all(self,conn,size):
-        data = b''
-        while len(data) < size:
-            chunk = conn.recv(size - len(data))
-            if not chunk:
-                return None
-            data += chunk
-        return data
-    def recv_data(self,conn):
-        # print("Receiving data")
-        header = self.recv_all(conn,self.HEADER)
-        if header is None:
-            return None
-        data_len = int(header.decode().strip())
-        data = self.recv_all(conn,data_len)
-        return json.loads(data.decode())
-
+        buf = bytearray(size)
+        view = memoryview(buf)
+        got = 0
+        while  got < size:
+            n = conn.recv_into(view[got:],size-got)
+            if n == 0:
+                raise ConnectionError("peer closed the connection")
+            got += n
+        return buf
+    
+    def send_frame(self,conn,kind,payload):
+        header = struct.pack(HEADER_FMT, kind, len(payload))
+        with self.send_lock:
+            conn.sendall(header) # make sure other side is receiving or other senders would have to wait
+            conn.sendall(payload)
+    def recv_frame(self,conn):
+        header = self.recv_all(conn,HEADER_SIZE)
+        kind, length = struct.unpack(HEADER_FMT,header)
+        if length > MAX_FRAME:
+            raise ProtocolError(f"frame too large: {length} bytes")
+        payload = self.recv_all(conn,length)
+        return kind, payload
     def send_with_type(self,conn,msg):
-        data = json.dumps(msg).encode() 
-        header = str(len(data)).ljust(self.HEADER).encode()
-        conn.sendall(header)
-        conn.sendall(data)
-    def send_raw_data(self,data):
-        self.conn.sendall(data)
+        payload = json.dumps(msg).encode()
+        self.send_frame(conn,KIND_JSON,payload)
+    def send_chunk(self,data):
+        self.send_frame(self.conn,KIND_CHUNK,data)

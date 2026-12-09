@@ -1,29 +1,55 @@
+from networking import ProtocolError
 import os,threading,queue
 
 class FileTransfer:
     def __init__(self,network):
         self.network = network
-        self.queue = network.transfer_queue
         self.send_queue = queue.Queue()
-        self.save_folder = "C:\Saved" #change with ui
+        self.save_folder = os.path.join(os.path.expanduser("~"), "Downloads", "Transferr") #sync with UI
         self.current_receive_size = 0
         self.total_received = 0
         self.total_sent = 0
-        threading.Thread(target=self.process_queue,daemon=True).start()
-        
-    def process_queue(self):
-        """
-        Processes queues put in from the App class. What gets put in a queue is:
-        {"command":x (capital), "info":y} where "info" isn't always needed
-        """
-        while True:
-            event = self.queue.get()
-            command = event["command"]
-            if command == "file_start": 
-                info = event["info"]
-                size = info["size"]
-                file_name = info["file_name"]
-                self.receive_data(file_name,size)
+        self.current_file = None
+        self.remaining = 0
+
+    def safe_path(self,rel):
+        root = os.path.realpath(self.save_folder)
+        path = os.path.realpath(os.path.join(root,rel))
+        try:
+            common = os.path.commonpath([root,path])
+        except ValueError:
+            return None
+        if os.path.normcase(common) != os.path.normcase(root) or path == root:
+            return None
+        return path
+    def on_file_start(self,info):
+        if self.current_file is not None:
+            self.current_file.close()
+            self.current_file = None
+        path = self.safe_path(info["file_name"])
+        if path is None:
+            raise ProtocolError(f"unsafe file path: {info['file_name']}")
+        os.makedirs(os.path.dirname(path),exist_ok=True)
+        self.current_file = open(path,"wb")
+        self.remaining = info["size"]
+        if self.remaining == 0:
+            self.finish_file()
+
+    def finish_file(self):
+        if self.current_file is not None:
+            self.current_file.close()
+            self.current_file = None
+    def on_file_chunk(self,data):
+        if self.current_file is None:
+            raise ProtocolError("File data received with no file open.")
+        if len(data) > self.remaining:
+            raise ProtocolError("Received more data than the file size.")
+        self.current_file.write(data)
+        self.remaining -= len(data)
+        self.total_received += len(data)
+        if len(self.remaning) == 0:
+            self.finish_file()
+
 
     def get_total_size(self,paths):
         file_sizes = {}
@@ -124,7 +150,7 @@ class FileTransfer:
                 chunk = s.read(min(1024*1024,size-x))
                 if not chunk:
                     return
-                self.network.send_raw_data(chunk)
+                self.network.send_chunk(chunk)
                 x += len(chunk)
                 self.total_sent += len(chunk)
             
@@ -137,33 +163,3 @@ class FileTransfer:
             """
             size = os.path.getsize(file_name)
             return file_name,size
-    def receive_data(self,file_name,size):
-        """
-        Receive data until the whole file is sent.
-        Args:
-            file_name (str): relative path for the file
-            size (int): size of the file in bytes
-        """
-        received = 0
-        file_path = os.path.join(self.save_folder,file_name) #figure out why it doesn't make a folder in MacOS
-        os.makedirs(os.path.dirname(file_path), exist_ok=True)
-        print("path:",file_path)
-        try:
-            with open(file_path,"wb") as f:
-                while received < size:
-                    chunk = self.network.recv_all(self.network.conn,min(1024*1024, size-received))
-                    if not chunk:
-                        break
-                    f.write(chunk)
-                    received += len(chunk)
-                    self.total_received += len(chunk)
-                
-        except PermissionError:
-            print("Permission error; can't open file. (????)")
-            while received < size:
-                chunk = self.network.recv_all(self.network.conn,min(1024*1024, size-received))
-                if not chunk:
-                    break
-                received += len(chunk)
-                
-        self.network.listen_for_commands = True
