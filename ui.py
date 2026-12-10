@@ -41,8 +41,10 @@ class App(ctk.CTk):
         #queues
         self.ft = ft
         self.network = network
+        self.request_queue = queue.Queue()
 
         self.check_queue()
+        self.check_request_queue()
     def start(self,debug=False):
         """
         Enables mainloop
@@ -116,6 +118,10 @@ class App(ctk.CTk):
                     self.visualization()
                 return
             widget = widget.master
+    def check_request_queue(self):
+        if self.no_request and len(self.request_queue) > 0:
+            self.file_send_request_ui(self.request_queue.get_nowait())
+        self.after(100,self.check_request_queue)
     def check_queue(self):
         """
         Check networking queue to change any ui functions 
@@ -148,14 +154,11 @@ class App(ctk.CTk):
                 print("Disconnected: ", item.get("reason"))
             elif command == "start_file_selection":
                 self.setup()
-            elif command == "received_file_send_request":
-                data = item['data']
-                print(data)
-                size = data['size']
-                byte_size = data['byte_size']
-                file_sizes = data['files']
-                name = data['name']
-                self.file_send_request_ui(size,file_sizes,byte_size,name)
+            # elif command == "received_file_send_request":
+            #     data = item['data']
+            #     print(data)
+               
+            #     self.file_send_request_ui(size,file_sizes,byte_size,name)
             elif command == "sent_file_ui":
                 self.sent_file_ui(self.ft.size,receiving=True,name=item["name"])
             elif command == "sent_file_ui_sent":
@@ -276,10 +279,12 @@ class App(ctk.CTk):
         window = ctk.CTkToplevel(self)
         window.geometry("500x400")
         id = self.ft.send_id(get=True)
-        nameEntry = ctk.CTkEntry(window, placeholder_text = "send" + str(id))
+        nameEntry = ctk.CTkEntry(window, placeholder_text = "Name: Send #" + str(id))
         nameEntry.pack()
-        ctk.CTkButton(window,command=lambda paths = paths, name = nameEntry.get() or "send" + str(id): self.ft.file_send_request(paths,name),text='Send').pack()
-
+        ctk.CTkButton(window,command=lambda paths = paths, name = nameEntry.get() or "Send #" + str(id): self.send(paths,name,window),text='Send').pack()
+    def send(self,paths,name,window):
+        self.ft.file_send_request(paths,name)
+        window.destroy()
     def sent_file_ui(self,size,receiving=False,name="Transfer Window"):
         window = ctk.CTkToplevel(self)
         window.geometry("500x400") 
@@ -317,10 +322,14 @@ class App(ctk.CTk):
         for widget in self.request_frame.winfo_children():
             widget.destroy()
         ctk.CTkLabel(self.request_frame,text="Send requests will appear here.")
-    def file_send_request_ui(self,size,file_sizes,byte_size,name):
+    def file_send_request_ui(self,data):
         '''
         Receive a request to send a file along with the option
         '''
+        size = data['size']
+        file_sizes = data['files']
+        byte_size = data['byte_size']
+        name = data['name']
         f = self.request_frame
         for widget in f.winfo_children():
             widget.destroy()

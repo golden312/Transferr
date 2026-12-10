@@ -178,7 +178,8 @@ class NetworkManager:
             
             self.ft.on_file_start(data)
         elif typ == "file_send_request":
-            self.queue.put({'command':'received_file_send_request','data':data})
+            self.app.request_queue.put(data)
+            # self.queue.put({'command':'received_file_send_request','data':data})
         elif typ == "send_request_decision":
             if data:
                 self.ft.size,paths,byte_size,name = self.ft.send_queue.get_nowait()
