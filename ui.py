@@ -45,6 +45,7 @@ class App(ctk.CTk):
 
         self.check_queue()
         self.check_request_queue()
+        self.no_request = True
     def start(self,debug=False):
         """
         Enables mainloop
@@ -343,6 +344,7 @@ class App(ctk.CTk):
         c.append([ctk.CTkLabel(f,text=f"{key} : {value}").pack() for key,value in file_sizes.items()])
         c.append(ctk.CTkButton(f,text="Click to accept.",command=lambda: self.send_request_decision(True,size=byte_size)).pack())
         c.append(ctk.CTkButton(f,text="Click to deny.",command=lambda: self.send_request_decision(False)).pack())
+        self.no_request=False
 
         
     def send_request_decision(self,decision,size=None):
@@ -355,6 +357,7 @@ class App(ctk.CTk):
             self.network.send_request_decision(True)
         else:
             self.network.send_request_decision(False)
+        self.no_request=True
         self.reinit_request_frame()
     def delete_selected(self):
         self.selected_paths = []
