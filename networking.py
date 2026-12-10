@@ -71,11 +71,11 @@ class NetworkManager:
                 print("passed1")
                 if addr not in self.discovered:
                     print("passed2")
-                    self.queue.put({"command":"discovered_ip","ip":addr[0],"port":addr[1],"name":data[1:].decode()})
+                    self.queue.put({"command":"discovered_ip","ip":addr[0],"port":addr[1],"name":data[3:].decode()})
                 self.discovered.add(addr)  # if after a couple seconds if not receive another one then remove
             elif data[0:3] == b"ccc" and addr not in self.requested:
                 self.requested.add(addr)
-                self.queue.put({"command":"connection_request_received","addr":addr,"name":data[1:].decode()})
+                self.queue.put({"command":"connection_request_received","addr":addr,"name":data[3:].decode()})
             elif data == b"stop_discovery":
                 if addr in self.discovered:
                     self.queue.put({"command":"stop_discovery","addr":addr})
@@ -155,11 +155,16 @@ class NetworkManager:
             except OSError as e:
                 reason = f"Connection lost: {e}"
                 break
+            except Exception as e:
+                print(f"Listen error: {e}")
             try:
                 if kind == KIND_CHUNK:
                     self.ft.on_file_chunk(payload)
                 else:
                     self.handle_command(json.loads(payload))
+            except ProtocolError as e:
+                print(f"Protocol error: {e}")
+                break
             except Exception as e:
                 print(f"Listen error: {e}")
         self.queue.put({"command":"disconnected","reason":reason})
@@ -170,12 +175,14 @@ class NetworkManager:
             public_key_bytes = data
             self.conn_public_key = encryption.get_pub_key_from_bytes(public_key_bytes)
         elif typ == "file_start":
+            
             self.ft.on_file_start(data)
         elif typ == "file_send_request":
             self.queue.put({'command':'received_file_send_request','data':data})
         elif typ == "send_request_decision":
             if data:
                 self.ft.size,paths,byte_size = self.ft.send_queue.get_nowait()
+                self.ft.send_size = byte_size
                 self.queue.put({"command":"sent_file_ui_sent"})
                 threading.Thread(target=self.ft.send_chosen,args=(paths,byte_size),daemon=True).start()
             else:

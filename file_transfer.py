@@ -11,6 +11,7 @@ class FileTransfer:
         self.total_sent = 0
         self.current_file = None
         self.remaining = 0
+        self.send_size = 0
 
     def safe_path(self,rel):
         root = os.path.realpath(self.save_folder)
@@ -47,7 +48,7 @@ class FileTransfer:
         self.current_file.write(data)
         self.remaining -= len(data)
         self.total_received += len(data)
-        if len(self.remaning) == 0:
+        if self.remaining == 0:
             self.finish_file()
 
 

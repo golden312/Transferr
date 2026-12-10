@@ -146,7 +146,7 @@ class App(ctk.CTk):
                 for addr in addresses:
                     del self.discoverd_addr_btns_with_addr[addr]
             elif command == "disconnected":
-                print("Disconnected")
+                print("Disconnected: ", item.get("reason"))
             elif command == "start_file_selection":
                 self.setup()
             elif command == "received_file_send_request":
@@ -160,7 +160,8 @@ class App(ctk.CTk):
                 self.sent_file_ui(self.ft.size,receiving=True)
             elif command == "sent_file_ui_sent":
                 self.sent_file_ui(self.ft.send_size,receiving=False)
-                
+        except queue.Empty:
+            pass
         except Exception as e:
             print(e)
         finally:
