@@ -1,5 +1,5 @@
 from networking import ProtocolError
-import os,threading,queue
+import os,threading,queue,json
 
 class FileTransfer:
     def __init__(self,network):
@@ -23,6 +23,22 @@ class FileTransfer:
         if os.path.normcase(common) != os.path.normcase(root) or path == root:
             return None
         return path
+    def send_id(self,get=False,add=False):
+        try:
+            with open("id.json","r") as f:
+                id = json.load(f)["id"]
+            if add:
+                with open("id.json","w") as f:
+                    json.dumps({"id":id+1},f)
+        except FileNotFoundError:
+            data = {"id":1}
+            id = 1
+            with open("id.json","w") as f:
+                json.dump(data,f)
+        finally:
+            if get:
+                return id
+
     def on_file_start(self,info):
         if self.current_file is not None:
             self.current_file.close()
@@ -90,14 +106,14 @@ class FileTransfer:
         else:
             return f"{size}B"
     #so basically you get the paths n shit and then after that display a list of the file names and the sizes 
-    def file_send_request(self,paths): #TODO Add the name for each file in the paths list
+    def file_send_request(self,paths,name): #TODO Add the name for each file in the paths list
         size,files,byte_size = self.get_total_size(paths)
         print(f"Total size: {size}")
         print()
         print(*[f"{key} : {value}" for key,value in files.items()],sep="\n")
-        self.send_queue.put([size,paths,byte_size])
+        self.send_queue.put([size,paths,byte_size,name])
         print(files)
-        self.network.send_with_type(self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size,'files':files,'byte_size':byte_size}})
+        self.network.send_with_type(self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size,'files':files,'byte_size':byte_size,"name":name}})
 
         #add files to queue and process if accepted or destroy if not accepted i think
         

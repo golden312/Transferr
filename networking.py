@@ -181,9 +181,9 @@ class NetworkManager:
             self.queue.put({'command':'received_file_send_request','data':data})
         elif typ == "send_request_decision":
             if data:
-                self.ft.size,paths,byte_size = self.ft.send_queue.get_nowait()
+                self.ft.size,paths,byte_size,name = self.ft.send_queue.get_nowait()
                 self.ft.send_size = byte_size
-                self.queue.put({"command":"sent_file_ui_sent"})
+                self.queue.put({"command":"sent_file_ui_sent","item":name})
                 threading.Thread(target=self.ft.send_chosen,args=(paths,byte_size),daemon=True).start()
             else:
                 self.ft.send_queue.get_nowait()
