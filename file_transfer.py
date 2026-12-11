@@ -1,10 +1,11 @@
 from networking import ProtocolError
-import os,threading,queue,json
+import os,threading,queue,json,time
 
 class FileTransfer:
     def __init__(self,network):
         self.network = network
         self.send_queue = queue.Queue()
+        self.transfer_queue = queue.Queue()
         self.save_folder = os.path.join(os.path.expanduser("~"), "Downloads", "Transferr") #sync with UI
         self.current_receive_size = 0
         self.total_received = 0
@@ -12,6 +13,7 @@ class FileTransfer:
         self.current_file = None
         self.remaining = 0
         self.send_size = 0
+        
 
     def safe_path(self,rel):
         root = os.path.realpath(self.save_folder)
@@ -67,7 +69,14 @@ class FileTransfer:
         if self.remaining == 0:
             self.finish_file()
 
-
+    def send_check(self):
+        while True:
+            try:
+                paths,size = self.transfer_queue.get_nowait()
+                if not self.current_file:
+                    self.send_chosen(paths,size)
+            except queue.Empty:
+                time.sleep(0.5)
     def get_total_size(self,paths):
         file_sizes = {}
         total = 0

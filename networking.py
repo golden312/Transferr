@@ -185,7 +185,8 @@ class NetworkManager:
                 self.ft.size,paths,byte_size,name = self.ft.send_queue.get_nowait()
                 self.ft.send_size = byte_size
                 self.queue.put({"command":"sent_file_ui_sent","item":name})
-                threading.Thread(target=self.ft.send_chosen,args=(paths,byte_size),daemon=True).start()
+                self.ft.transfer_queue.put([paths,byte_size])
+                # threading.Thread(target=self.ft.send_chosen,args=(paths,byte_size),daemon=True).start()
             else:
                 self.ft.send_queue.get_nowait()
             self.app.waiting = False #what

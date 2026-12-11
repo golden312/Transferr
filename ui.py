@@ -4,6 +4,7 @@ from PIL import Image
 import queue
 from tkinter import filedialog
 import os
+import threading
 class App(ctk.CTk):
     def __init__(self,network,ft):
         super().__init__()
@@ -43,9 +44,9 @@ class App(ctk.CTk):
         self.network = network
         self.request_queue = queue.Queue()
 
+        self.no_request = True
         self.check_queue()
         self.check_request_queue()
-        self.no_request = True
     def start(self,debug=False):
         """
         Enables mainloop
@@ -120,7 +121,7 @@ class App(ctk.CTk):
                 return
             widget = widget.master
     def check_request_queue(self):
-        if self.no_request and len(self.request_queue) > 0:
+        if self.no_request and self.request_queue.qsize() > 0:
             self.file_send_request_ui(self.request_queue.get_nowait())
         self.after(100,self.check_request_queue)
     def check_queue(self):
@@ -188,7 +189,7 @@ class App(ctk.CTk):
         self.request_frame = ctk.CTkScrollableFrame(self,width = 400,height=490)
         self.request_frame.place(relx=.93,rely=.45,anchor="e")
         ctk.CTkLabel(self.request_frame,text="Send requests will appear here.").pack()
-        
+        threading.Thread(target=self.ft.send_check,daemon=True).start()
         self.files_frame.grid_propagate(False)
         #History panel
         self.history_frame = ctk.CTkFrame(self,width=1050,height=150,bg_color='blue')
