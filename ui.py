@@ -155,6 +155,7 @@ class App(ctk.CTk):
             elif command == "disconnected":
                 print("Disconnected: ", item.get("reason"))
             elif command == "start_file_selection":
+                threading.Thread(target=self.ft.send_check,daemon=True).start()
                 self.setup()
             # elif command == "received_file_send_request":
             #     data = item['data']
@@ -189,12 +190,12 @@ class App(ctk.CTk):
         self.request_frame = ctk.CTkScrollableFrame(self,width = 400,height=490)
         self.request_frame.place(relx=.93,rely=.45,anchor="e")
         ctk.CTkLabel(self.request_frame,text="Send requests will appear here.").pack()
-        threading.Thread(target=self.ft.send_check,daemon=True).start()
         self.files_frame.grid_propagate(False)
         #History panel
         self.history_frame = ctk.CTkFrame(self,width=1050,height=150,bg_color='blue')
         self.history_frame.place(relx=0.1,rely=.74)
         ctk.CTkLabel(self.history_frame,text="Transfer history will appear here.")
+        
         #set up selected frame things (maybe change all setup things to here)
         self.selected_showing = []
         self.delete_selected_btn = ctk.CTkButton(self,command=self.delete_selected,text='Delete selected')
@@ -283,6 +284,7 @@ class App(ctk.CTk):
         id = self.ft.send_id(get=True)
         nameEntry = ctk.CTkEntry(window, placeholder_text = "Name: Send #" + str(id))
         nameEntry.pack()
+        paths = paths.copy()
         ctk.CTkButton(window,command=lambda paths = paths, name = nameEntry.get() or "Send #" + str(id): self.send(paths,name,window),text='Send').pack()
     def send(self,paths,name,window):
         self.ft.file_send_request(paths,name)

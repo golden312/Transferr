@@ -70,12 +70,14 @@ class FileTransfer:
             self.finish_file()
 
     def send_check(self):
-        while True:
-            try:
-                paths,size = self.transfer_queue.get_nowait()
-                if not self.current_file:
-                    self.send_chosen(paths,size)
-            except queue.Empty:
+        while True:           
+            if self.current_file is None:
+                print("waiting for item in queue..")
+                paths,size = self.transfer_queue.get()
+                print(paths)
+                print("Received item in queue. sending.")
+                threading.Thread(target=self.send_chosen,args=(paths,size),daemon=True).start()
+            else:
                 time.sleep(0.5)
     def get_total_size(self,paths):
         file_sizes = {}
@@ -120,8 +122,8 @@ class FileTransfer:
         print(f"Total size: {size}")
         print()
         print(*[f"{key} : {value}" for key,value in files.items()],sep="\n")
-        self.send_queue.put([size,paths,byte_size,name])
-        print(files)
+        print(f"fsr: {paths}")
+        self.send_queue.put([size,paths.copy(),byte_size,name])
         self.network.send_with_type(self.network.conn,{"TYPE":"file_send_request","DATA":{"size":size,'files':files,'byte_size':byte_size,"name":name}})
 
         #add files to queue and process if accepted or destroy if not accepted i think
@@ -136,7 +138,6 @@ class FileTransfer:
         self.send_size = byte_size
         try:
             for path in paths:
-                # if os.path.isdir(path):
                 print(f"path for send_chosen:{path}")
                 self.send_selected(path,os.path.dirname(path)) # get dirname as root to perserve folder structure and not add absolute paths to receiver
         except PermissionError:
