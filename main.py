@@ -9,7 +9,7 @@ network.setup_ft_app(file_transfer,app)
 app.start(debug=0)
 
 # TODO: DONE sending one by one in a queue
-# TODO: Show pending sends
+# TODO: Show pending sends 
 # TODO: Encryption
 # TODO: DONE. CHECK IF IT WORKS. Make it so that if someone connects they send a "cancel discovery" so that it doesnt show that they can still be discovered
 # TODO: add hashing to make sure no corruption for files

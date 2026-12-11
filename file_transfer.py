@@ -31,7 +31,7 @@ class FileTransfer:
                 id = json.load(f)["id"]
             if add:
                 with open("id.json","w") as f:
-                    json.dumps({"id":id+1},f)
+                    json.dump({"id":id+1},f)
         except FileNotFoundError:
             data = {"id":1}
             id = 1
@@ -71,14 +71,12 @@ class FileTransfer:
 
     def send_check(self):
         while True:           
-            if self.current_file is None:
-                print("waiting for item in queue..")
+                
                 paths,size = self.transfer_queue.get()
-                print(paths)
-                print("Received item in queue. sending.")
-                threading.Thread(target=self.send_chosen,args=(paths,size),daemon=True).start()
-            else:
-                time.sleep(0.5)
+                try:
+                    self.send_chosen(paths,size)
+                except Exception as e:
+                    print(f"Sending error: {e}")
     def get_total_size(self,paths):
         file_sizes = {}
         total = 0

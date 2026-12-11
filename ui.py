@@ -288,6 +288,7 @@ class App(ctk.CTk):
         ctk.CTkButton(window,command=lambda paths = paths, name = nameEntry.get() or "Send #" + str(id): self.send(paths,name,window),text='Send').pack()
     def send(self,paths,name,window):
         self.ft.file_send_request(paths,name)
+        self.ft.send_id(add=True)
         window.destroy()
     def sent_file_ui(self,size,receiving=False,name="Transfer Window"):
         window = ctk.CTkToplevel(self)
