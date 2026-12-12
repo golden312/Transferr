@@ -2,6 +2,7 @@ import customtkinter as ctk
 import tkinter as tk
 from PIL import Image
 import queue
+from collections import deque
 from tkinter import filedialog
 import os
 import threading
@@ -91,6 +92,7 @@ class App(ctk.CTk):
         self.pending_send_paths = []
         self.default_send_name = ""
         self.current_request = None
+        self.pending_downloads = deque()
         self.active_download = None
         self.is_downloading = False
         self.download_job = None
@@ -259,7 +261,7 @@ class App(ctk.CTk):
                 return
             widget = widget.master
     def check_request_queue(self):
-        if self.no_request and not self.is_downloading and self.request_queue.qsize() > 0:
+        if self.no_request and self.request_queue.qsize() > 0:
             self.file_send_request_ui(self.request_queue.get_nowait())
         self.after(100,self.check_request_queue)
     def check_queue(self):
@@ -570,20 +572,24 @@ class App(ctk.CTk):
         self.status_label.configure(text="")
         self.status_job = None
     def start_download_display(self):
-        if not self.is_downloading:
+        if self.is_downloading or not self.pending_downloads:
             return
+        self.active_download = self.pending_downloads.popleft()
+        self.is_downloading = True
         self.download_name_label.configure(text=self.active_download["name"])
         self.download_progress_bar.set(0)
         self.download_percent_label.configure(text="0%")
         self.downloads_idle_label.pack_forget()
         self.download_row.pack(fill="x",padx=self.padding,pady=self.padding)
-        self.update_download_progress()
+        self.download_job = self.after(0,self.update_download_progress)
     def update_download_progress(self):
         if not self.is_downloading:
             return
         total_size = self.active_download["byte_size"]
+        # The sender may already have started the next download between UI updates.
+        received = self.ft.total_received - self.active_download["start_byte"]
         if total_size > 0:
-            percent = min(100,int(self.ft.total_received * 100 / total_size))
+            percent = min(100,int(received * 100 / total_size))
         else:
             percent = 100
         self.download_progress_bar.set(percent / 100)
@@ -602,6 +608,7 @@ class App(ctk.CTk):
         self.downloads_idle_label.pack(fill="x",padx=self.padding,pady=self.padding)
         self.add_to_history(name,size_text)
         self.set_status(f"Received: {name}")
+        self.start_download_display()
     def handle_disconnect(self,reason):
         if not self.is_setup_done:
             return
@@ -612,6 +619,13 @@ class App(ctk.CTk):
         self.active_download = None
         self.download_row.pack_forget()
         self.downloads_idle_label.pack(fill="x",padx=self.padding,pady=self.padding)
+        self.pending_downloads.clear()
+        self.current_request = None
+        while True:
+            try:
+                self.request_queue.get_nowait()
+            except queue.Empty:
+                break
         self.reinit_request_frame()
         self.no_request = True
         self.set_status(f"Disconnected: {reason}")
@@ -641,14 +655,18 @@ class App(ctk.CTk):
         Send to the sender your decision
         '''
         if decision:
-            self.ft.total_received = 0
-            self.ft.size = size
-            self.active_download = {
+            # Each accepted download starts where the previous one ends.
+            previous = self.pending_downloads[-1] if self.pending_downloads else self.active_download
+            if previous is None:
+                start_byte = self.ft.total_received
+            else:
+                start_byte = previous["start_byte"] + previous["byte_size"]
+            self.pending_downloads.append({
                 "name":self.current_request['name'],
                 "size_text":self.current_request['size'],
-                "byte_size":size
-            }
-            self.is_downloading = True
+                "byte_size":size,
+                "start_byte":start_byte
+            })
             self.network.send_request_decision(True)
         else:
             self.network.send_request_decision(False)
