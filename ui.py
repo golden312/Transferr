@@ -6,6 +6,7 @@ from collections import deque
 from tkinter import filedialog
 import os
 import threading
+import socket
 import time
 
 ctk.set_widget_scaling(1.0)
@@ -58,9 +59,6 @@ class App(ctk.CTk):
         #queues
         self.ft = ft
         self.network = network
-        self.request_queue = queue.Queue()
-        #first
-        self.save_folder = self.ft.save_folder
         #gui setup
         # self.picture_image = ctk.CTkImage(light_image=Image.open("Images/image_symbol.png"),dark_image=Image.open("Images/image_symbol.png"),size=(40,40))
         # self.video_image = ctk.CTkImage(light_image=Image.open("Images/video_symbol.png"),dark_image=Image.open("Images/video_symbol.png"),size=(40,40))
@@ -71,8 +69,15 @@ class App(ctk.CTk):
         self.bind("<Button-4>",self.on_scroll_up)
         self.bind("<Button-5>",self.on_scroll_down)
         
-        #gui displaying
-        #init vars
+        self.discovery_progress = None
+        self.init_session()
+        self.check_queue()
+        self.check_request_queue()
+
+    def init_session(self):
+        self.request_queue = queue.Queue()
+        self.save_folder = self.ft.save_folder
+        self.stop_sender = threading.Event()
         self.guess = False
         self.labels = []
         self.path = os.path.join(os.path.abspath(os.sep),"home/ali/test")
@@ -86,7 +91,6 @@ class App(ctk.CTk):
         self.connection_labels = []
         self.discoverd_addr_btns_with_addr = {}
         self.files_frame = None
-        self.discovery_progress = None
         self.is_setup_done = False
         self.peer_name = "your peer"
         self.pending_send_paths = []
@@ -100,8 +104,7 @@ class App(ctk.CTk):
         self.received_history = []
 
         self.no_request = True
-        self.check_queue()
-        self.check_request_queue()
+
     def compute_layout(self):
         screen_width = self.winfo_screenwidth()
         screen_height = self.winfo_screenheight()
@@ -261,7 +264,7 @@ class App(ctk.CTk):
                 return
             widget = widget.master
     def check_request_queue(self):
-        if self.no_request and self.request_queue.qsize() > 0:
+        if self.is_setup_done and self.no_request and self.request_queue.qsize() > 0:
             self.file_send_request_ui(self.request_queue.get_nowait())
         self.after(100,self.check_request_queue)
     def check_queue(self):
@@ -295,9 +298,9 @@ class App(ctk.CTk):
                 self.update_discovery_hint()
             elif command == "disconnected":
                 print("Disconnected: ", item.get("reason"))
-                self.handle_disconnect(item.get("reason"))
-            elif command == "start_file_selection":
-                threading.Thread(target=self.ft.send_check,daemon=True).start()
+                self.reset()
+            elif command == "start_file_selection" and not self.is_setup_done:
+                threading.Thread(target=self.send_worker,args=(self.ft,self.stop_sender),daemon=True).start()
                 self.setup()
             # elif command == "received_file_send_request":
             #     data = item['data']
@@ -451,6 +454,23 @@ class App(ctk.CTk):
         self.download_percent_label.grid(row=0,column=2,rowspan=2,padx=(self.padding,0))
         self.downloads_title.pack(fill="x",padx=self.padding,pady=(self.padding // 2,0))
         self.downloads_idle_label.pack(fill="x",padx=self.padding,pady=self.padding)
+        self.pending_box = ctk.CTkTextbox(
+            self.downloads_frame, height=1, font=self.text_font,
+            fg_color="transparent", text_color=MUTED_TEXT_COLOR,
+            wrap="word", state="disabled"
+        )
+
+    def refresh_pending_downloads(self):
+        if not self.pending_downloads or not self.is_downloading:
+            self.pending_box.pack_forget()
+            return
+        lines = [
+            f"Pending download: {item['name']} ({item['size_text']})"
+            for item in self.pending_downloads
+        ]
+        self.set_textbox_text(self.pending_box, "\n".join(lines))
+        self.pending_box.pack(fill="both", expand=True, padx=self.padding, pady=(0,4))
+
     def build_name_frame(self):
         self.name_frame = ctk.CTkFrame(self,width=self.name_frame_width,height=self.name_frame_height,corner_radius=12,border_width=2)
         self.name_frame.pack_propagate(False)
@@ -580,7 +600,8 @@ class App(ctk.CTk):
         self.download_progress_bar.set(0)
         self.download_percent_label.configure(text="0%")
         self.downloads_idle_label.pack_forget()
-        self.download_row.pack(fill="x",padx=self.padding,pady=self.padding)
+        self.download_row.pack(fill="x",padx=self.padding,pady=(0,4))
+        self.refresh_pending_downloads()
         self.download_job = self.after(0,self.update_download_progress)
     def update_download_progress(self):
         if not self.is_downloading:
@@ -604,31 +625,81 @@ class App(ctk.CTk):
         self.is_downloading = False
         self.active_download = None
         self.download_job = None
+        self.pending_box.pack_forget()
         self.download_row.pack_forget()
         self.downloads_idle_label.pack(fill="x",padx=self.padding,pady=self.padding)
         self.add_to_history(name,size_text)
         self.set_status(f"Received: {name}")
         self.start_download_display()
-    def handle_disconnect(self,reason):
-        if not self.is_setup_done:
-            return
-        if self.download_job is not None:
-            self.after_cancel(self.download_job)
-            self.download_job = None
-        self.is_downloading = False
-        self.active_download = None
-        self.download_row.pack_forget()
-        self.downloads_idle_label.pack(fill="x",padx=self.padding,pady=self.padding)
-        self.pending_downloads.clear()
-        self.current_request = None
-        while True:
+    @staticmethod
+    def send_worker(ft, stop):
+        # Keep this worker tied to one session, even if a new peer connects.
+        while not stop.is_set():
+            transfer = ft.transfer_queue.get()
+            if transfer is None or stop.is_set():
+                return
             try:
-                self.request_queue.get_nowait()
-            except queue.Empty:
-                break
-        self.reinit_request_frame()
-        self.no_request = True
-        self.set_status(f"Disconnected: {reason}")
+                ft.send_chosen(*transfer)
+            except Exception as e:
+                print(f"Sending error: {e}")
+
+    def reset(self):
+        """Return to discovery without creating another window or mainloop."""
+        for job in (self.download_job, self.status_job):
+            if job is not None:
+                self.after_cancel(job)
+
+        old = self.network
+        self.stop_sender.set()
+        self.ft.transfer_queue.put(None)  # Wake a sender waiting for work.
+        old.searching = old.discovering = False
+        try:
+            old.conn.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass  # The peer may already have closed the connection.
+        old.conn.close()
+        if hasattr(old, "tcp_sock"):
+            old.tcp_sock.close()
+        try:
+            self.ft.finish_file()
+        except OSError as error:
+            print(f"Could not close partial download: {error}")
+
+        if self.is_setup_done:
+            for frame in (self.toolbar, self.files_frame, self.request_frame,
+                          self.history_frame, self.downloads_frame, self.name_frame):
+                frame.destroy()
+        for button in self.discoverd_addr_btns_with_addr.values():
+            button.destroy()
+
+        # Keep custom ports, but discard the previous peer's queues and keys.
+        self.network = type(old)(old.port, old.find_port)
+        self.ft = type(self.ft)(self.network)
+        self.init_session()
+        self.network.setup_ft_app(self.ft, self)
+        if self.discovery_progress is None:
+            self.discovery_frame.destroy()
+            self.setup_discovery_ui()
+        else:
+            self.update_discovery_hint()
+            self.discovery_frame.pack()
+            self.discovery_progress.start()
+
+        if hasattr(old, "udp_sock"):
+            try:
+                # Wake the old discovery thread if it is blocked in recvfrom.
+                old.udp_sock.sendto(b"", ("127.0.0.1", old.find_port))
+            except OSError:
+                pass
+            # The broadcast thread sleeps for one second between sends.
+            self.after(1100, self.restart_discovery, old.udp_sock)
+        else:
+            self.network.discover()
+
+    def restart_discovery(self, old_socket):
+        old_socket.close()
+        self.network.discover()
+
     def reinit_request_frame(self):
         self.request_content.pack_forget()
         self.request_title.configure(text="Send requests will appear here.")
@@ -641,7 +712,7 @@ class App(ctk.CTk):
         name = data['name']
         self.current_request = data
         self.request_title.configure(text="Want to receive this?")
-        self.request_info.configure(text=f"File name: {name}\nTotal size: {size}\nList of files included:")
+        self.request_info.configure(text=f"Message from sender: {name}\nTotal size: {size}\nList of files included:")
         file_list = "\n".join(f"{key} : {value}" for key,value in file_sizes.items())
         self.set_textbox_text(self.request_files_box,file_list)
         self.request_content.pack(fill="both",expand=True,padx=self.padding,pady=self.padding)
@@ -668,6 +739,7 @@ class App(ctk.CTk):
                 "start_byte":start_byte
             })
             self.network.send_request_decision(True)
+            self.refresh_pending_downloads()
         else:
             self.network.send_request_decision(False)
         self.no_request=True
