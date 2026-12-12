@@ -163,9 +163,9 @@ class App(ctk.CTk):
                
             #     self.file_send_request_ui(size,file_sizes,byte_size,name)
             elif command == "sent_file_ui":
-                self.sent_file_ui(self.ft.size,receiving=True,name=item["name"])
+                self.sent_file_ui(self.ft.size,receiving=True,name=item.get("name","Transfer"))
             elif command == "sent_file_ui_sent":
-                self.sent_file_ui(self.ft.send_size,receiving=False,name=item["name"])
+                self.sent_file_ui(self.ft.send_size,receiving=False,name=item.get("name","Transfer"))
         except queue.Empty:
             pass
         except Exception as e:
@@ -301,7 +301,6 @@ class App(ctk.CTk):
         progress_bar.pack()
         def change_ui_receiving():
             value = round(self.ft.total_received/size * 100)
-            print(value)
             progress_bar.set(value/100)
             progress_bar_label.configure(text=f"Downloading files. {value}% done.")
             if not window.winfo_exists() or value >= 100:
@@ -310,7 +309,6 @@ class App(ctk.CTk):
             self.after(10,change_ui_receiving)
         def change_ui_sending():
             value = round(self.ft.total_sent/size * 100)
-            print(value)
             progress_bar.set(value/100)
             progress_bar_label.configure(text=f"Sending files. {value}% done.")
             if not window.winfo_exists() or value >= 100:
