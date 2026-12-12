@@ -5,12 +5,34 @@ import queue
 from tkinter import filedialog
 import os
 import threading
+
+ctk.set_widget_scaling(1.0)
+ctk.set_window_scaling(1.0)
+
+WINDOW_WIDTH_FRACTION = 0.9
+WINDOW_HEIGHT_FRACTION = 0.85
+PADDING_DIVISOR = 60
+HISTORY_HEIGHT_DIVISOR = 7
+RIGHT_COLUMN_DIVISOR = 3
+GRID_COLUMNS = 4
+GRID_ROWS = 10
+HEADER_BUTTON_COUNT = 5
+HEADER_BUTTON_HEIGHT = 28
+CHARACTER_WIDTH = 9
+POPUP_WIDTH_DIVISOR = 3
+POPUP_HEIGHT_DIVISOR = 3
+DISCOVERY_FONT_DIVISOR = 20
+DISCOVERY_BUTTON_WIDTH_DIVISOR = 6
+DISCOVERY_BUTTON_HEIGHT_DIVISOR = 10
+
+
 class App(ctk.CTk):
     def __init__(self,network,ft):
         super().__init__()
+        self.compute_layout()
         #gui main
         self.title("Transfer Window")
-        self.geometry("1280x1000")
+        self.geometry(self.window_geometry)
         self.resizable(False,False)
         #first
         self.save_folder = os.path.join(os.path.abspath(os.sep),"Saved")
@@ -20,7 +42,7 @@ class App(ctk.CTk):
         # self.script_image = ctk.CTkImage(light_image=Image.open("Images/script_symbol.png"),dark_image=Image.open("Images/script_symbol.png"),size=(40,40))
         # self.folder_image = ctk.CTkImage(light_image=Image.open("Images/folder_symbol.png"),dark_image=Image.open("Images/folder_symbol.png"),size=(40,40))
         # self.file_image = ctk.CTkImage(light_image=Image.open("Images/file_symbol.png"),dark_image=Image.open("Images/file_symbol.png"),size=(40,40))
-        self.frame = ctk.CTkFrame(self,width = 1900,height=800)
+        self.frame = ctk.CTkFrame(self,width=self.window_width,height=self.window_height)
         self.select_saved_folder_button = ctk.CTkButton(self.frame,width=10,text=f"Current saved folder: {self.save_folder}",command=self.choose_save_folder)
         self.bind("<Button-4>",self.on_scroll_up)
         self.bind("<Button-5>",self.on_scroll_down)
@@ -47,6 +69,51 @@ class App(ctk.CTk):
         self.no_request = True
         self.check_queue()
         self.check_request_queue()
+    def compute_layout(self):
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        self.window_width = int(screen_width * WINDOW_WIDTH_FRACTION)
+        self.window_height = int(screen_height * WINDOW_HEIGHT_FRACTION)
+        offset_x = (screen_width - self.window_width) // 2
+        offset_y = (screen_height - self.window_height) // 2
+        self.window_geometry = f"{self.window_width}x{self.window_height}+{offset_x}+{offset_y}"
+
+        self.padding = self.window_height // PADDING_DIVISOR
+        self.header_height = HEADER_BUTTON_COUNT * HEADER_BUTTON_HEIGHT
+        self.content_top = self.header_height + self.padding
+
+        estimated_bottom_height = self.window_height // HISTORY_HEIGHT_DIVISOR
+        available_grid_height = (
+            self.window_height
+            - self.content_top
+            - estimated_bottom_height
+            - 2 * self.padding
+        )
+
+        self.grid_columns = GRID_COLUMNS
+        self.grid_rows = GRID_ROWS
+        self.button_height = available_grid_height // self.grid_rows
+        self.files_height = self.button_height * self.grid_rows
+
+        target_right_width = self.window_width // RIGHT_COLUMN_DIVISOR
+        available_grid_width = self.window_width - 3 * self.padding - target_right_width
+        self.button_width = available_grid_width // self.grid_columns
+        self.files_width = self.button_width * self.grid_columns
+        self.right_width = self.window_width - 3 * self.padding - self.files_width
+
+        self.left_x = self.padding
+        self.right_x = self.files_width + 2 * self.padding
+        self.bottom_y = self.content_top + self.files_height + self.padding
+        self.bottom_height = self.window_height - self.bottom_y - self.padding
+        self.max_name_length = self.button_width // CHARACTER_WIDTH
+
+        self.popup_width = self.window_width // POPUP_WIDTH_DIVISOR
+        self.popup_height = self.window_height // POPUP_HEIGHT_DIVISOR
+        self.popup_geometry = f"{self.popup_width}x{self.popup_height}"
+
+        self.discovery_font_size = self.window_height // DISCOVERY_FONT_DIVISOR
+        self.discovery_button_width = self.window_width // DISCOVERY_BUTTON_WIDTH_DIVISOR
+        self.discovery_button_height = self.window_height // DISCOVERY_BUTTON_HEIGHT_DIVISOR
     def start(self,debug=False):
         """
         Enables mainloop
@@ -62,9 +129,9 @@ class App(ctk.CTk):
         """
         Initiate the udp discovery ui
         """
-        self.discovery_frame = ctk.CTkFrame(self,width =1900,height=800)
-        self.discovery_frame_grid = ctk.CTkFrame(self.discovery_frame,width =1900,height=800)
-        header = ctk.CTkLabel(self.discovery_frame,width=1000,text="Searching for connections: ",font=("Arial",48))
+        self.discovery_frame = ctk.CTkFrame(self,width=self.window_width,height=self.window_height)
+        self.discovery_frame_grid = ctk.CTkFrame(self.discovery_frame,width=self.window_width,height=self.window_height)
+        header = ctk.CTkLabel(self.discovery_frame,width=self.window_width,text="Searching for connections: ",font=("Arial",self.discovery_font_size))
         #grid
         header.pack()
         self.discovery_frame.pack()
@@ -77,8 +144,7 @@ class App(ctk.CTk):
         Args:
             addr (str): address given.
         """
-        #width and height should be relative
-        l = ctk.CTkButton(self.discovery_frame_grid,text=name,width=200,height=100)
+        l = ctk.CTkButton(self.discovery_frame_grid,text=name,width=self.discovery_button_width,height=self.discovery_button_height)
         l.configure(command = lambda addr2 = addr, label = l: self.connect_with_addr(addr2,label,name))
         l.grid()
         self.discoverd_addr_btns_with_addr[addr] = l
@@ -184,17 +250,24 @@ class App(ctk.CTk):
             l.destroy()
         self.discovery_frame.pack_forget()
         self.frame.pack()
-        self.files_frame = ctk.CTkFrame(self,width = 600,height=500)
-        self.files_frame.place(relx=0.33,rely=0.45,anchor="center")
+        self.files_frame = ctk.CTkFrame(self,width=self.files_width,height=self.files_height)
+        self.files_frame.place(x=self.left_x,y=self.content_top)
         #request frame set up
-        self.request_frame = ctk.CTkScrollableFrame(self,width = 400,height=490)
-        self.request_frame.place(relx=.93,rely=.45,anchor="e")
+        self.request_container = ctk.CTkFrame(self,width=self.right_width,height=self.files_height)
+        self.request_container.pack_propagate(False)
+        self.request_container.place(x=self.right_x,y=self.content_top)
+        self.request_frame = ctk.CTkScrollableFrame(self.request_container)
+        self.request_frame.pack(fill="both",expand=True)
         ctk.CTkLabel(self.request_frame,text="Send requests will appear here.").pack()
         self.files_frame.grid_propagate(False)
         #History panel
-        self.history_frame = ctk.CTkFrame(self,width=1050,height=150,bg_color='blue')
-        self.history_frame.place(relx=0.1,rely=.74)
+        self.history_frame = ctk.CTkFrame(self,width=self.files_width,height=self.bottom_height,bg_color='blue')
+        self.history_frame.place(x=self.left_x,y=self.bottom_y)
         ctk.CTkLabel(self.history_frame,text="Transfer history will appear here.")
+        self.pending_sends_frame = ctk.CTkFrame(self,width=self.right_width,height=self.bottom_height)
+        self.pending_sends_frame.pack_propagate(False)
+        self.pending_sends_frame.place(x=self.right_x,y=self.bottom_y)
+        ctk.CTkLabel(self.pending_sends_frame,text="Pending sends will appear here.").pack()
         
         #set up selected frame things (maybe change all setup things to here)
         self.selected_showing = []
@@ -210,15 +283,13 @@ class App(ctk.CTk):
         self.select_files_btn.pack()
         self.select_files_btn = ctk.CTkButton(self,command = lambda: self.select_folder(tk.filedialog.askdirectory(title="Select folder to send: ")),text="Select folder: ")
         self.select_files_btn.pack()
-        max_rows=10
-        max_columns=4
-        for i in range(max_rows * max_columns):
-            row = i // max_columns
-            column = i % max_columns
+        for i in range(self.grid_rows * self.grid_columns):
+            row = i // self.grid_columns
+            column = i % self.grid_columns
             label = ctk.CTkButton(
                 self.files_frame,
-                width=225,
-                height=50,
+                width=self.button_width,
+                height=self.button_height,
                 bg_color="blue"
             )
             label.grid(row=row, column=column)
@@ -227,7 +298,7 @@ class App(ctk.CTk):
             self.refresh_display_buttons()
     def visualization(self):
         self.refresh_display_buttons()
-    def refresh_display_buttons(self, max_name_length=30, max_columns=4, max_rows=10):
+    def refresh_display_buttons(self, max_name_length=None, max_columns=None, max_rows=None):
         """
         Refreshes the buttons inside of the display frame, removes any unnecessary buttons. 
 
@@ -236,6 +307,12 @@ class App(ctk.CTk):
             max_columns (int): max columns for the buttons
             max_rows (int): max rows for the buttons
         """
+        if max_name_length is None:
+            max_name_length = self.max_name_length
+        if max_columns is None:
+            max_columns = self.grid_columns
+        if max_rows is None:
+            max_rows = self.grid_rows
         self.max_columns = max_columns
         self.max_rows = max_rows
         paths = sorted(self.selected_paths)
@@ -280,7 +357,7 @@ class App(ctk.CTk):
         self.refresh_display_buttons()
     def name_window(self,paths):
         window = ctk.CTkToplevel(self)
-        window.geometry("500x400")
+        window.geometry(self.popup_geometry)
         id = self.ft.send_id(get=True)
         nameEntry = ctk.CTkEntry(window, placeholder_text = "Name: Send #" + str(id))
         nameEntry.pack()
@@ -292,7 +369,7 @@ class App(ctk.CTk):
         window.destroy()
     def sent_file_ui(self,size,receiving=False,name="Transfer Window"):
         window = ctk.CTkToplevel(self)
-        window.geometry("500x400") 
+        window.geometry(self.popup_geometry)
         window.title(name)
         progress_bar = ctk.CTkProgressBar(window)
         progress_bar.set(0)
