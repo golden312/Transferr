@@ -1,11 +1,12 @@
 import socket,threading,queue,time,json,random,encryption,struct
-KIND_JSON, KIND_CHUNK = 0,1
+from cryptography.exceptions import InvalidTag
+KIND_JSON, KIND_CHUNK, KIND_PUBLIC_KEY = 0,1,2
 HEADER_FMT = "!BI"
 HEADER_SIZE = struct.calcsize(HEADER_FMT)
 MAX_FRAME = 1024 * 1024 * 16 
 class ProtocolError(Exception):
     '''
-    placeholder class just to add an exception for if length of chunk > max receivable length 
+    placeholder class just to add an exception for logical network sending errors  
     '''
     pass
 class NetworkManager:
@@ -20,8 +21,6 @@ class NetworkManager:
         self.transfer_queue = queue.Queue()
         self.guess = False
         self.searching = True
-        self.private_key,self.public_key = encryption.generate_keys()
-        self.conn_public_key = None
         self.send_lock = threading.Lock()
     def setup_ft_app(self,ft,app):
         self.ft = ft
@@ -94,6 +93,8 @@ class NetworkManager:
         for _ in range(10):
             self.udp_sock.sendto(f"ccc{socket.gethostname()}".encode(),addr)
             #if still not accepted after 10 seconds add smth in queue to remove btn or wtv idfk
+
+
     def accept_connection(self,addr):
         """
         After confirming connection between the two devices, start this devices connection and then send request to other guy
@@ -123,10 +124,17 @@ class NetworkManager:
             conn,addr = self.tcp_sock.accept()
             if addr[0] != self.connected_ip:   
                 continue
-            self.conn = conn
-            threading.Thread(target=self.listen,args=(conn,),daemon=True).start()
-            self.queue.put({"command":"start_file_selection"})
-            break
+            try:
+                self.is_host = True
+                self.conn = conn
+                self.handshake(conn)
+                threading.Thread(target=self.listen,args=(conn,),daemon=True).start()
+                self.queue.put({"command":"start_file_selection"})
+                break
+            except (ProtocolError, OSError, ValueError) as e:
+                print(e)
+                conn.close()
+                self.app.reset()
     def connect(self):
         """
         This function is for the person who requested connection. Connect to the connection using tcp socket
@@ -134,10 +142,27 @@ class NetworkManager:
         #declare socket
         s = socket.socket()
         s.connect((self.connected_ip,self.port))
-        threading.Thread(target=self.listen,args=(s,),daemon=True).start()
         self.conn = s
-        self.queue.put({"command":"start_file_selection"})
+        self.is_host = False
+        try:
+            self.handshake(s) 
+            threading.Thread(target=self.listen,args=(s,),daemon=True).start()
+            self.queue.put({"command":"start_file_selection"})
+        except (ProtocolError, OSError, ValueError) as e:
+            print(e)
+            s.close()
+            self.app.reset()
+    def handshake(self,conn):
+        self.encryption = encryption.Encryption()
 
+        raw = self.encryption.pub_raw()
+        self.send_handshake_frame(conn,raw)
+
+        payload = self.recv_handshake_frame(conn)
+        pub_key = self.encryption.get_pub_key_from_bytes(payload)
+
+        secret = self.encryption.get_shared_secret(pub_key)
+        self.encryption.establish_keys(secret, self.is_host)
     def listen(self,conn):
         """
         Listens for commands from the other device
@@ -155,6 +180,8 @@ class NetworkManager:
             except OSError as e:
                 reason = f"Connection lost: {e}"
                 break
+            except InvalidTag as e:
+                print("Encryption error",e)
             except Exception as e:
                 print(f"Listen error: {e}")
             try:
@@ -171,10 +198,7 @@ class NetworkManager:
     def handle_command(self,msg):
         typ = msg["TYPE"]
         data = msg.get("DATA")
-        if typ == "public_key":
-            public_key_bytes = data
-            self.conn_public_key = encryption.get_pub_key_from_bytes(public_key_bytes)
-        elif typ == "file_start":
+        if typ == "file_start":
             
             self.ft.on_file_start(data)
         elif typ == "file_send_request":
@@ -189,14 +213,6 @@ class NetworkManager:
                 self.ft.transfer_queue.put([paths,byte_size])
             else:
                 self.ft.send_queue.get_nowait()
-
-
-
-
-
-    #encryption
-    def send_key(self):
-        self.send_with_type(self.conn,{"TYPE":"public_key",'data':encryption.pub_raw(self.public_key)})
     
     #ui funcs:
     def send_request_decision(self,decision):
@@ -208,7 +224,7 @@ class NetworkManager:
             self.send_with_type(self.conn,{"TYPE":"send_request_decision","DATA":True})
         else:
             self.send_with_type(self.conn,{"TYPE":"send_request_decision","DATA":False})
-
+    #sending data
     def recv_all(self,conn,size):
         buf = bytearray(size)
         view = memoryview(buf)
@@ -219,10 +235,26 @@ class NetworkManager:
                 raise ConnectionError("peer closed the connection")
             got += n
         return buf
-    
-    def send_frame(self,conn,kind,payload):
-        header = struct.pack(HEADER_FMT, kind, len(payload))
+
+    #for starting encryption:
+    def send_handshake_frame(self,conn,payload):
+        header = struct.pack(HEADER_FMT, KIND_PUBLIC_KEY, len(payload))
         with self.send_lock:
+            conn.sendall(header)
+            conn.sendall(payload)
+    def recv_handshake_frame(self,conn):
+        header = self.recv_all(conn,HEADER_SIZE)
+        kind, length = struct.unpack(HEADER_FMT,header)
+        if kind != KIND_PUBLIC_KEY or length != 32:
+            raise ProtocolError(f"Not an encryption key (Handshake)")
+        payload = self.recv_all(conn,length)
+        return bytes(payload) 
+        
+    #general
+    def send_frame(self,conn,kind,payload):
+        with self.send_lock:
+            payload = self.encryption.encode_message(payload)
+            header = struct.pack(HEADER_FMT, kind, len(payload))
             conn.sendall(header) # make sure other side is receiving or other senders would have to wait
             conn.sendall(payload)
     def recv_frame(self,conn):
@@ -231,6 +263,7 @@ class NetworkManager:
         if length > MAX_FRAME:
             raise ProtocolError(f"frame too large: {length} bytes")
         payload = self.recv_all(conn,length)
+        payload = self.encryption.decode_message(bytes(payload))
         return kind, payload
     def send_with_type(self,conn,msg):
         payload = json.dumps(msg).encode()
