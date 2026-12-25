@@ -1,6 +1,6 @@
 import customtkinter as ctk
 import tkinter as tk
-from PIL import Image
+from PIL import Image, ImageDraw
 import queue
 from collections import deque
 from tkinter import filedialog
@@ -60,11 +60,7 @@ class App(ctk.CTk):
         self.ft = ft
         self.network = network
         #gui setup
-        # self.picture_image = ctk.CTkImage(light_image=Image.open("Images/image_symbol.png"),dark_image=Image.open("Images/image_symbol.png"),size=(40,40))
-        # self.video_image = ctk.CTkImage(light_image=Image.open("Images/video_symbol.png"),dark_image=Image.open("Images/video_symbol.png"),size=(40,40))
-        # self.script_image = ctk.CTkImage(light_image=Image.open("Images/script_symbol.png"),dark_image=Image.open("Images/script_symbol.png"),size=(40,40))
-        # self.folder_image = ctk.CTkImage(light_image=Image.open("Images/folder_symbol.png"),dark_image=Image.open("Images/folder_symbol.png"),size=(40,40))
-        # self.file_image = ctk.CTkImage(light_image=Image.open("Images/file_symbol.png"),dark_image=Image.open("Images/file_symbol.png"),size=(40,40))
+        self.file_icons = {kind:self.load_file_icon(kind) for kind in ("folder","image","video","file")}
         self.save_icon = self.load_save_icon()
         self.bind("<Button-4>",self.on_scroll_up)
         self.bind("<Button-5>",self.on_scroll_down)
@@ -151,7 +147,7 @@ class App(ctk.CTk):
         self.right_x = self.files_width + 2 * self.padding
         self.bottom_y = self.content_top + self.files_height + self.padding
         self.bottom_height = self.window_height - self.bottom_y - self.padding
-        self.max_name_length = self.button_width // self.character_width
+        self.max_name_length = (self.button_width - self.font_size - 10) // self.character_width
 
         self.name_frame_width = self.window_width // NAME_FRAME_WIDTH_DIVISOR
         self.name_frame_height = self.window_height // NAME_FRAME_HEIGHT_DIVISOR
@@ -168,6 +164,39 @@ class App(ctk.CTk):
         self.large_font = ctk.CTkFont(size=self.font_size + 2)
         self.title_font = ctk.CTkFont(size=self.font_size + 4,weight="bold")
         self.discovery_title_font = ctk.CTkFont(size=self.discovery_font_size,weight="bold")
+    def load_file_icon(self,kind):
+        size = self.font_size + 4
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),"Images",kind + "_symbol.png")
+        if os.path.isfile(path):
+            icon = Image.open(path)
+        else:
+            icon = Image.new("RGBA",(32,32))
+            draw = ImageDraw.Draw(icon)
+            if kind == "folder":
+                draw.rounded_rectangle((2,5,14,15),3,fill="#D7952C")
+                draw.rounded_rectangle((2,9,30,27),3,fill="#F4BD50")
+            elif kind == "image":
+                draw.rounded_rectangle((2,4,30,28),4,fill="#398B71")
+                draw.ellipse((7,8,12,13),fill="white")
+                draw.polygon([(5,24),(12,16),(16,20),(22,12),(28,24)],fill="white")
+            elif kind == "video":
+                draw.rounded_rectangle((1,5,31,27),5,fill="#8063BC")
+                draw.polygon([(13,10),(23,16),(13,22)],fill="white")
+            else:
+                draw.polygon([(6,2),(19,2),(26,9),(26,30),(6,30)],fill="#5688BF")
+                draw.polygon([(19,2),(19,9),(26,9)],fill="#BCD9F5")
+                draw.line((10,16,22,16),fill="white",width=2)
+                draw.line((10,21,19,21),fill="white",width=2)
+        return ctk.CTkImage(light_image=icon,dark_image=icon,size=(size,size))
+    def get_file_icon(self,path):
+        if os.path.isdir(path):
+            return self.file_icons["folder"]
+        ext = os.path.splitext(path)[1].lower()
+        if ext in (".jpg",".jpeg",".png",".gif",".bmp",".webp",".svg",".ico",".tif",".tiff",".heic",".heif",".avif",".jfif"):
+            return self.file_icons["image"]
+        if ext in (".mp4",".mov",".mkv",".avi",".webm",".wmv",".m4v",".flv",".mpeg",".mpg",".3gp",".ts",".mts",".m2ts",".ogv"):
+            return self.file_icons["video"]
+        return self.file_icons["file"]
     def load_save_icon(self):
         icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),"Images",SAVE_ICON_NAME)
         if not os.path.isfile(icon_path):
@@ -514,7 +543,8 @@ class App(ctk.CTk):
         for i, label in enumerate(self.showing):
             if i < len(current_paths):
                 name = self.shorten_name(os.path.split(current_paths[i])[1],max_name_length)
-                label.configure(text=name,command=lambda path =current_paths[i]: self.delete_path(path))
+                icon = self.get_file_icon(current_paths[i])
+                label.configure(text=name,image=icon,compound="left",command=lambda path =current_paths[i]: self.delete_path(path))
                 label.grid()
             else:
                 label.grid_remove()
